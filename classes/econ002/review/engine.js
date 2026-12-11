@@ -14,7 +14,7 @@ const SELFTEST  = params.has('selftest');
 const BASE      = document.currentScript.src.replace(/[^/]*$/, '');
 const JSPDF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
 
-const SINCE_MAX = 6;
+const SINCE_MAX = 10;
 const LENGTHS   = [{ n:10, min:12 }, { n:20, min:25 }, { n:30, min:40 }];
 const MODE_NAME = { since:'Since last class', exam:'Exam review', missed:'Missed questions' };
 
@@ -684,7 +684,7 @@ function homeScreen(){
     resumeCard(),
     el('p', {}, 'Answer a few quick questions and we’ll tell you exactly which notes sections, labs and problems to review.'),
     el('div', { class:'mode-row' },
-      mode('Since last class', 'Up to 6 questions on what you just covered.', () => { sinceSetup = null; go({ name:'since' }); }),
+      mode('Since last class', 'Up to 10 questions on what you just covered.', () => { sinceSetup = null; go({ name:'since' }); }),
       mode('Exam review', '10, 20 or 30 questions across units.', () => { examSetup = null; go({ name:'exam' }); })),
     el('p', { class:'small' }, 'Nothing is saved. When you leave this page your answers are gone, so save or share your report at the end if you want to keep it.'));
 }
@@ -910,13 +910,16 @@ function makeReport(s){
     .sort((a, b) => a.section.unit.unit - b.section.unit.unit || a.section.order - b.section.order);
   const goals = group(e => e.q.goals, (k, e) => ({ goal:e.unit.goals.find(g => g.id === k) })).filter(g => g.goal);
 
-  /* Weakest first. Each thing to study is listed once, under the weakest
-     section that points to it. */
+  /* Every section practiced, weakest first (ties keep notes order), so even a
+     strong section gets its study resources. Within a section, resources from
+     missed questions come first. Each thing to study is listed once, under the
+     weakest section that points to it. */
   const seen = new Set();
-  const review = sections.filter(x => x.strength.word !== 'Strong')
+  const missedFirst = es => [...es.filter(e => s.first.get(e.q.id) < 1), ...es.filter(e => s.first.get(e.q.id) >= 1)];
+  const review = sections.slice()
     .sort((a, b) => a.avg - b.avg)
     .map(x => ({ ...x, notes:notesRef(x.section),
-      items:x.entries.filter(e => s.first.get(e.q.id) < 1).flatMap(resourcesOf).filter(r => {
+      items:missedFirst(x.entries).flatMap(resourcesOf).filter(r => {
         const key = r.url || r.text;
         return !seen.has(key) && seen.add(key);
       }) }));
@@ -930,6 +933,7 @@ function makeReport(s){
 }
 
 const rightOf = x => `${x.score} of ${x.n} right`;
+const REVIEW_ORDER = 'Every section you practiced, starting with the ones that need the most work.';
 const percent = x => `${Math.round(x.score / x.n * 100)}%`;
 
 function reportScreen(s){
@@ -957,12 +961,11 @@ function reportScreen(s){
       el('details', { class:'goals' }, el('summary', {}, '▸ See your results by learning goal'),
         strengthList(r.goals, x => x.goal.text))),
     el('div', { class:'card' }, el('h3', {}, 'What to review'),
-      r.review.length
-        ? el('ol', { class:'study' }, r.review.map(x => el('li', {},
-            el('div', {}, el('strong', { rich:x.notes })),
-            el('div', {}, strengthTag(x), ` · ${rightOf(x)}`),
-            x.items.length ? resourceList(x.items) : null)))
-        : el('p', { style:'margin:0' }, 'Nothing stands out. You were strong in every section you practiced.')),
+      el('p', { class:'small' }, REVIEW_ORDER),
+      el('ol', { class:'study' }, r.review.map(x => el('li', {},
+        el('div', {}, el('strong', { rich:x.notes })),
+        el('div', {}, strengthTag(x), ` · ${rightOf(x)}`),
+        x.items.length ? resourceList(x.items) : null)))),
     el('div', { class:'actions' },
       r.missed.length ? el('button', { type:'button', class:'primary-btn',
         on:{ click:() => startSession('missed', shuffle(r.missed)) } }, 'Practice my missed questions') : null,
@@ -1048,7 +1051,8 @@ function buildPdf(r){
   y += 12;
   text('What to review', { size:14, bold:true, keep:50 });
   y += 4;
-  if(!r.review.length) text('Nothing stands out. You were strong in every section you practiced.');
+  text(REVIEW_ORDER);
+  y += 4;
   r.review.forEach((x, i) => {
     text(x.notes, { bold:true, indent:22, lead:`${i + 1}.`, leadX:L, keep:34 });
     font(11);

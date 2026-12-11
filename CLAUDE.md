@@ -902,15 +902,15 @@ section before changing anything in `/classes/econ002/review/`.
 
 - **Since last class.** The student picks a unit (default: the newest
   live unit), ticks the notes sections covered in the last lecture, and
-  answers up to 6 questions (about 6–9 minutes).
+  answers up to 10 questions (about 10–15 minutes).
 - **Exam review.** The student ticks whole units, or opens a unit to
   tick single sections, and picks a length: 10, 20 or 30 questions
   (about 10–15, 20–30 or 30–45 minutes).
 - **At most one `commit_compare` question per session**, in both modes,
   because it takes the longest (2–3 minutes).
 - After every question, the student sees right or wrong, the reasoning,
-  and where to review. At the end of a session, a report lists weak
-  sections with what to study for each.
+  and where to review. At the end of a session, a report lists every
+  section practiced, weakest first, with what to study for each.
 - **Nothing is remembered between visits.** Every session starts fresh.
   The report (on screen, and as a PDF the student can save or share)
   is the only record. See "No stored data".
@@ -1070,8 +1070,10 @@ Everything is worked out from the **current session only**.
 - End-of-session report, on screen and as a PDF:
   - date, mode, units and sections practiced, score
   - each section with its strength
-  - "What to review", weakest first: for each weak section, the notes
-    section, problem set questions, labs and decks, with no duplicates
+  - "What to review": every section practiced, weakest first, strong
+    sections included. For each, the notes section, problem set
+    questions, labs and decks (resources from missed questions first),
+    with no duplicates
 - **Save / Share report** button: builds the PDF with jsPDF and opens
   the phone's share sheet (Web Share API with files). Where sharing
   isn't available, it downloads the file instead. File name:
