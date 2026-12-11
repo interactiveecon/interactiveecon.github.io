@@ -3,11 +3,21 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Marginalism: MB = MC — ECON 002</title>
+  <title>Marginal Benefit and Marginal Cost — ECON 002</title>
 
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/style.css">
 
   <style>
+    :root{
+      --muted:#596878;
+      --accent:#2f5d7c;
+      --good:#155c38;
+      --bad:#b42318;
+    }
+
     /* ── Skip link (WCAG 2.4.1) ─────────────────────────────── */
     .skip-link{position:absolute;top:-100%;left:0;padding:8px 16px;
       background:var(--accent);color:#fff;font-weight:700;
@@ -19,20 +29,26 @@
       margin:-1px;overflow:hidden;clip:rect(0,0,0,0);
       white-space:nowrap;border:0;}
 
+    /* ── Focus indicator (WCAG 2.4.7) ───────────────────────── */
+    :focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
+    button:focus-visible{border-radius:10px;}
+
     /* ── Reduced motion (WCAG 2.3.3 / good practice) ────────── */
     @media(prefers-reduced-motion:reduce){
       *,*::before,*::after{
         animation-duration:.01ms!important;
         transition-duration:.01ms!important;}}
 
-    /* ── Button border contrast fix (WCAG 1.4.11) ───────────── */
-    .btn{ border-color: #8c7f72; }        /* 3.5:1 on white ✓ */
-    .btn.primary{ border-color: #2f5d7c; }
-    .btn.subtle{ border-color: #7a5c3a; }
+    /* ── Button border contrast (WCAG 1.4.11) ───────────────── */
+    .btn{ border-color:#8c7f72; font-size:0.875rem; }
+    .btn.primary{ border-color:#2f5d7c; }
+    .btn:disabled{ opacity:.4; cursor:not-allowed; }
 
     .stack{ display:grid; gap:14px; margin-top:18px; }
-    .grid2{ display:grid; grid-template-columns: 1.05fr 0.95fr; gap:12px; align-items:start; }
+    .grid2{ display:grid; grid-template-columns: 1.1fr 0.9fr; gap:12px; align-items:start; }
     @media (max-width: 980px){ .grid2{ grid-template-columns: 1fr; } }
+    .col{ display:grid; gap:12px; align-content:start; }
+    .grid2 > *{ min-width:0; }
 
     .box{
       border: 1px solid var(--line);
@@ -41,129 +57,105 @@
       padding: 12px;
     }
 
-    .scenarioTitle{
-      font-weight: 900;
-      color: var(--ink);
-      font-size: 1rem;
-      line-height: 1.25;
-      margin: 0;
+    .ctxTitle{
+      font-weight: 800; color: var(--ink); font-size: 1rem;
+      line-height: 1.25; margin: 0;
     }
-    .scenarioDesc{
-      margin-top: 8px;
-      color: var(--ink-2);
-      font-size: 0.8125rem;
-      line-height: 1.5;
-      white-space: pre-line;
+    .ctxSetup{
+      margin: 6px 0 12px; color: var(--ink-2);
+      font-size: 0.875rem; line-height: 1.5;
     }
 
-    .controlsRow{
-      display:flex;
-      gap:10px;
-      flex-wrap: wrap;
-      align-items:center;
-      margin-top: 10px;
-    }
+    /* Graph panels */
+    .graph-title{font-size:0.75rem;font-weight:800;color:var(--accent);
+      text-transform:uppercase;letter-spacing:.06em;margin:12px 0 6px;}
+    .graph-title:first-of-type{ margin-top:0; }
+    .canvas-wrap{position:relative;width:100%;border-radius:10px;
+      overflow:hidden;background:#fff;border:1px solid var(--line);
+      aspect-ratio: 2.1 / 1;}
+    .canvas-wrap canvas{display:block;width:100%;height:100%;}
+    @media (max-width: 700px){ .canvas-wrap{ aspect-ratio: 1.3 / 1; } }
+    .legend{ display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:10px;
+      font-size:0.75rem; color:var(--ink-2); }
+    .legend span{ display:inline-flex; align-items:center; gap:6px; }
+    .sw{ display:inline-block; width:26px; height:0; border-top:3px solid; }
+    .sw.benefit{ border-color:#2f5d7c; }
+    .sw.cost{ border-color:#b42318; border-top-style:dashed; }
+    .sw.net{ border-color:#155c38; }
 
-    .pill{
-      display:inline-flex;
-      align-items:center;
-      gap:8px;
-      padding: 6px 10px;
-      border-radius: 999px;
-      border: 1px solid rgba(0,0,0,0.10);
-      background: rgba(255,255,255,0.75);
-      color: var(--ink);
-      font-variant-numeric: tabular-nums;
-      font-weight: 800;
-      font-size: 0.75rem;
+    /* Question */
+    .qKicker{ font-size:0.75rem; font-weight:800; color:var(--muted);
+      text-transform:uppercase; letter-spacing:.06em; margin-top:14px; }
+    .qTitle{
+      font-weight: 800; color: var(--ink); font-size: 1rem;
+      line-height: 1.35; margin: 4px 0 0;
     }
+    .qTitle:focus{ outline:none; }
+    .qTitle:focus-visible{ outline:3px solid var(--accent); outline-offset:2px; }
 
-    .control{ display:grid; gap:6px; margin-top: 10px; }
-    .control label{
-      display:block;
-      font-size: 0.6875rem;
-      text-transform: uppercase;
-      letter-spacing: .08em;
-      color: var(--muted);
+    .choices{ display:grid; gap:8px; margin-top: 12px; border:0; padding:0; margin-inline:0; }
+    .choice{
+      display:flex; gap:10px; align-items:center; width:100%; text-align:left;
+      padding: 10px 12px; min-height:44px; box-sizing:border-box;
+      border: 1.5px solid #8c7f72; border-radius: 14px;
+      background: rgba(255,255,255,0.85);
+      font: inherit; cursor: pointer;
     }
-    input[type="range"]{ width:100%; }
+    .choice:hover:not([aria-disabled="true"]){ border-color: var(--accent); background:rgba(47,93,124,0.06); }
+    .choice:focus-visible{ outline:3px solid var(--accent); outline-offset:2px; border-radius:14px; }
+    .choice[aria-disabled="true"]{ cursor: default; }
+    .choice.correct{ border:2.5px solid var(--good); background:rgba(21,92,56,0.07); }
+    .choice.incorrect{ border:2.5px dashed var(--bad); background:rgba(180,35,24,0.06); }
+    .nextRow{ margin-top:12px; }
+    .nextRow .btn{ min-height:44px; }
+    .hidden{ display:none!important; }
+    .choiceText{ color: var(--ink); font-size: 0.875rem; line-height: 1.4; }
+    .choice-indicator{ margin-left:auto; font-size:1rem; font-weight:800; flex-shrink:0; }
+    .choice-indicator.correct{ color: var(--good); }
+    .choice-indicator.incorrect{ color: var(--bad); }
 
-    table{
-      width:100%;
-      border-collapse: collapse;
-      margin-top: 10px;
-      overflow:hidden;
-      border-radius: 14px;
-      border:1px solid rgba(0,0,0,0.08);
-      background: rgba(255,255,255,0.80);
-    }
-    th, td{
-      padding: 8px 8px;
-      border-bottom: 1px solid rgba(0,0,0,0.06);
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      font-size: 0.75rem;
-      color: var(--ink-2);
-    }
-    th{
-      text-align: right;
-      font-size: 0.6875rem;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-      color: var(--muted);
-      background: rgba(255,255,255,0.65);
-    }
-    th:first-child, td:first-child{ text-align:left; }
-    tr.cur{ background: rgba(0,0,0,0.04); }
-    tr.opt{ outline: 2px solid rgba(34,139,34,0.35); outline-offset: -2px; }
-
-    .chartCard{
-      height: 280px;
-      border:1px solid rgba(0,0,0,0.08);
-      border-radius: 14px;
-      background: rgba(255,255,255,0.78);
-      padding: 10px;
-    }
-    canvas{ width:100%; height:100%; display:block; }
+    .actions{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .actions .btn{ min-height:44px; }
 
     .feedback{
-      margin-top: 12px;
-      border-top: 1px solid rgba(0,0,0,0.08);
-      padding-top: 10px;
-      display:none;
-      color: var(--ink-2);
-      font-size: 0.8125rem;
-      line-height: 1.5;
+      margin-top: 12px; border-top: 1px solid rgba(0,0,0,0.08);
+      padding-top: 10px; display:none;
+      color: var(--ink-2); font-size: 0.875rem; line-height: 1.5;
     }
-    .tagOK{
-      display:inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(34,139,34,0.12);
-      border: 1px solid rgba(34,139,34,0.25);
-      color: rgba(34,120,34,1);
-      font-weight: 800;
-      font-size: 0.75rem;
-      margin-right: 8px;
+    .feedback .explain{ margin:8px 0 0; }
+    .tagOK, .tagBad{
+      display:inline-block; padding: 2px 8px; border-radius: 999px;
+      font-weight: 800; font-size: 0.75rem; margin-right: 8px;
     }
-    .tagBad{
-      display:inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(178,34,34,0.10);
-      border: 1px solid rgba(178,34,34,0.25);
-      color: rgba(140,0,0,0.95);
-      font-weight: 800;
-      font-size: 0.75rem;
-      margin-right: 8px;
-    }
-    .mini{ font-size: 0.75rem; color: var(--muted); line-height: 1.45; margin-top: 6px; }
-    .graph-title{ font-size: 0.75rem; font-weight: 800; color: var(--accent);
-      text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
-  </style>
+    .tagOK{ background: rgba(21,92,56,0.10); border: 1px solid rgba(21,92,56,0.30); color: var(--good); }
+    .tagBad{ background: rgba(180,35,24,0.08); border: 1px solid rgba(180,35,24,0.30); color: var(--bad); }
 
-  <script defer src="data.js"></script>
-  <script defer src="app.js"></script>
+    .mini{ font-size: 0.8125rem; color: var(--muted); line-height: 1.45; margin-top: 6px; }
+    .mini strong{ color: var(--ink); }
+    .whyBox{
+      margin-top: 12px; border: 1px solid var(--line); border-radius: 14px;
+      background: rgba(255,255,255,0.8); padding: 10px;
+    }
+    .whyBox ul, .traps{
+      margin: 6px 0 0 18px; padding:0; color: var(--ink-2);
+      font-size: 0.8125rem; line-height: 1.5;
+    }
+    .whyBox li, .traps li{ margin-bottom:4px; }
+
+    .finish-banner{ margin-top:16px; padding:16px 20px; border-radius:16px;
+      background:rgba(21,92,56,0.08); border:1.5px solid rgba(21,92,56,0.35);
+      display:flex; align-items:center; justify-content:space-between;
+      flex-wrap:wrap; gap:12px; }
+    .finish-title{ font-weight:800; color:var(--good); font-size:0.875rem; }
+    .finish-sub{ font-size:0.75rem; color:var(--muted); margin-top:3px; }
+    .finish-link{ padding:10px 20px; background:var(--good); color:#fff; border-radius:12px;
+      font-weight:800; font-size:0.8125rem; text-decoration:none; white-space:nowrap; }
+
+    footer .lab-wrap{max-width:1160px;margin:0 auto;padding:18px;}
+    .footer-inner{display:flex;justify-content:space-between;
+      flex-wrap:wrap;gap:8px;font-size:0.75rem;color:var(--muted);
+      padding-top:12px;border-top:1px solid var(--line);margin-top:24px;}
+  </style>
 </head>
 
 <body>
@@ -177,107 +169,135 @@
 
       <div class="header-inner">
         <div class="title-block">
-          <div class="kicker">Macroeconomics Practice Lab</div>
-          <h1>Marginalism: MB = MC</h1>
+          <div class="kicker">ECON 002 — Introduction</div>
+          <h1>Marginal Benefit and Marginal Cost</h1>
           <p class="sub">
-            Adjust quantity <em>q</em> a little more or a little less.
-            The optimal choice is where <strong>MB(q) = MC(q)</strong>, which also maximizes
-            <strong>CNB(q) = TB(q) − TC(q)</strong>.
+            Read the graphs to find where net benefit is largest, and why that is where MB = MC.
           </p>
 
           <details class="howto">
             <summary>Instructions</summary>
             <div class="howto-body">
               <ol>
-                <li>Click <strong>New Scenario</strong>.</li>
-                <li>Use <strong>A little more</strong> / <strong>A little less</strong> to adjust <em>q</em> (like hours of studying, hours worked, dollars spent, etc.).</li>
-                <li>The step size adapts so you can land exactly at the optimum.</li>
-                <li>Click <strong>Check</strong> to highlight the optimum and see the explanation.</li>
+                <li>Read the scenario and the three graphs: <strong>totals</strong> (TB and TC),
+                  <strong>net benefit</strong> (NB = TB − TC) and <strong>marginals</strong> (MB and MC).
+                  All three share the same horizontal axis.</li>
+                <li>Click the answer you think is right. Your click is your answer.</li>
+                <li>If it’s wrong, it is marked ✗ and you get one more try.</li>
+                <li>Read the explanation, then click <strong>Next question</strong>.</li>
               </ol>
+              <p class="howto-note">
+                Tip: dots mark the points the question is about. Their values are written at the left axis.
+              </p>
             </div>
           </details>
         </div>
 
         <div class="controls-card">
-          <div class="controls-actions">
-            <button id="newBtn" class="btn primary">New Scenario</button>
-            <button id="checkBtn" class="btn">Check</button>
-            <button id="resetBtn" class="btn subtle">Reset</button>
-          </div>
-          <div id="status" class="status" aria-live="polite"></div>
+          <div class="mini"><strong>Score (this session)</strong></div>
+          <div class="mini" id="score">0 correct out of 0 attempted</div>
+          <div id="status" class="status" role="status" aria-live="polite"></div>
         </div>
       </div>
     </div>
   </header>
 
   <main id="main-content" class="container stack">
-    <section class="panel">
+    <section class="panel" aria-labelledby="qHead">
       <div class="panel-head">
-        <h2>Scenario</h2>
-        <p class="panel-sub">Move <em>q</em> toward MB = MC.</p>
+        <h2 id="qHead">Question</h2>
+        <p class="panel-sub">Read the graphs, then pick the best answer.</p>
       </div>
 
       <div class="grid2">
+        <!-- Left: scenario + three graph panels -->
         <div class="box">
-          <p class="scenarioTitle" id="scTitle">—</p>
-          <div class="scenarioDesc" id="scDesc">Click “New Scenario” to begin.</div>
+          <p class="ctxTitle" id="ctxTitle">—</p>
+          <p class="ctxSetup" id="ctxSetup">Loading…</p>
 
-          <div class="controlsRow" style="margin-top:10px;">
-            <button id="lessBtn" class="btn subtle">A little less</button>
-            <button id="moreBtn" class="btn subtle">A little more</button>
-            <span class="pill">Step: <span id="stepVal">—</span></span>
+          <div class="graph-title" id="totTitle">Totals: TB and TC</div>
+          <div class="canvas-wrap" id="totWrap">
+            <canvas id="totCanvas" role="img" aria-labelledby="totTitle" aria-describedby="totDesc"></canvas>
           </div>
 
-          <div class="control">
-            <label for="qSlider">Adjust q (continuous)</label>
-            <input id="qSlider" type="range" min="0" max="10" step="0.01" value="0">
+          <div class="graph-title" id="nbTitle">Net benefit: NB = TB − TC</div>
+          <div class="canvas-wrap" id="nbWrap">
+            <canvas id="nbCanvas" role="img" aria-labelledby="nbTitle" aria-describedby="nbDesc"></canvas>
           </div>
 
-          <table>
-            <thead>
-              <tr>
-                <th>Point</th>
-                <th>q</th>
-                <th>MB(q)</th>
-                <th>MC(q)</th>
-                <th>TB(q)</th>
-                <th>TC(q)</th>
-                <th>CNB(q)</th>
-              </tr>
-            </thead>
-            <tbody id="tableBody"></tbody>
-          </table>
+          <div class="graph-title" id="mgTitle">Marginals: MB and MC</div>
+          <div class="canvas-wrap" id="mgWrap">
+            <canvas id="mgCanvas" role="img" aria-labelledby="mgTitle" aria-describedby="mgDesc"></canvas>
+          </div>
 
-          <div class="feedback" id="feedback" aria-live="polite" aria-atomic="true"></div>
+          <div class="legend" aria-hidden="true">
+            <span><i class="sw benefit"></i>TB, MB (solid)</span>
+            <span><i class="sw cost"></i>TC, MC (dashed)</span>
+            <span><i class="sw net"></i>NB (solid)</span>
+          </div>
+
+          <section class="sr-only" id="graphsDesc" aria-live="polite" aria-atomic="true">
+            <p id="totDesc">Totals graph not yet loaded.</p>
+            <p id="nbDesc">Net benefit graph not yet loaded.</p>
+            <p id="mgDesc">Marginals graph not yet loaded.</p>
+          </section>
         </div>
 
-        <div class="box">
-          <div class="graph-title" id="chart1Title">MB and MC</div>
-          <div class="chartCard"><canvas id="chart1"
-            role="img"
-            aria-labelledby="chart1Title"
-            aria-describedby="chart1Desc"></canvas></div>
+        <!-- Right: question, choices, feedback -->
+        <div class="col">
+          <div class="box">
+            <div class="actions">
+              <button id="newBtn" class="btn primary" type="button">New Question</button>
+              <button id="whyBtn" class="btn subtle" type="button" aria-expanded="false" aria-controls="whyBox">Why?</button>
+            </div>
 
-          <div class="graph-title" id="chart3Title" style="margin-top:12px;">Total benefit and total cost</div>
-          <div class="chartCard"><canvas id="chart3"
-            role="img"
-            aria-labelledby="chart3Title"
-            aria-describedby="chart3Desc"></canvas></div>
+            <div class="qKicker" id="qKicker"></div>
+            <p class="qTitle" id="qTitle" tabindex="-1">—</p>
 
-          <div class="graph-title" id="chart2Title" style="margin-top:12px;">Cumulative net benefit (TB − TC)</div>
-          <div class="chartCard"><canvas id="chart2"
-            role="img"
-            aria-labelledby="chart2Title"
-            aria-describedby="chart2Desc"></canvas></div>
+            <div class="choices" id="choices" role="group" aria-labelledby="qTitle"></div>
 
-          <section class="sr-only" id="chartsDesc" aria-live="polite" aria-atomic="true">
-            <p id="chart1Desc">MB and MC chart not yet loaded.</p>
-            <p id="chart3Desc">Total benefit and total cost chart not yet loaded.</p>
-            <p id="chart2Desc">Cumulative net benefit chart not yet loaded.</p>
-          </section>
+            <div class="feedback" id="feedback" aria-live="polite" aria-atomic="true"></div>
+
+            <div class="nextRow">
+              <button id="nextBtn" type="button" class="btn primary hidden">Next question →</button>
+            </div>
+
+            <div class="whyBox" id="whyBox" hidden>
+              <div class="mini"><strong>How to think about it</strong></div>
+              <ul>
+                <li>MB is how much total benefit rises from a little more. MC is how much total cost rises.</li>
+                <li>If MB &gt; MC, do a little more. If MB &lt; MC, do a little less.</li>
+                <li>Net benefit (TB − TC) is largest where MB = MC, even though total benefit keeps rising after that.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="box">
+            <div class="mini"><strong>Common traps</strong></div>
+            <ul class="traps">
+              <li>Reading TB or TC when the question asks for MB or MC.</li>
+              <li>Choosing the amount where total benefit is highest.</li>
+              <li>Thinking falling MB means you should stop.</li>
+            </ul>
+          </div>
         </div>
       </div>
     </section>
   </main>
+
+  <footer>
+    <div class="lab-wrap">
+      <div class="footer-inner">
+        <span>ECON 002 — Principles of Macroeconomics</span>
+        <span>interactiveecon.github.io</span>
+      </div>
+    </div>
+  </footer>
+
+<script src="/assets/session.js"></script>
+<script src="/assets/discussion-modal.js"></script>
+<script src="/assets/discussion-pdf.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

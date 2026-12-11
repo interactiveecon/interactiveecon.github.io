@@ -1,554 +1,588 @@
-// app.js
-window.addEventListener("DOMContentLoaded", () => {
-  const $ = (id) => document.getElementById(id);
+// app.js — Marginal Benefit and Marginal Cost
+// One multiple-choice question at a time about a three-panel graph
+// (totals, net benefit, marginals).
+// Disc mode (?disc=1): 5 questions of five different types, two-attempt flow,
+// session score recording. Normal mode: unlimited questions.
 
-  const els = {
-    newBtn: $("newBtn"),
-    checkBtn: $("checkBtn"),
-    resetBtn: $("resetBtn"),
-    status: $("status"),
+(function () {
+  'use strict';
 
-    scTitle: $("scTitle"),
-    scDesc: $("scDesc"),
+  const DISC_MODE = new URLSearchParams(location.search).get('disc') === '1';
 
-    stepVal: $("stepVal"),
-    lessBtn: $("lessBtn"),
-    moreBtn: $("moreBtn"),
-    qSlider: $("qSlider"),
-
-    tableBody: $("tableBody"),
-    feedback: $("feedback"),
-
-    chart1: $("chart1"), // MB/MC
-    chart2: $("chart2"), // CNB
-    chart3: $("chart3"), // TB/TC
-  };
-
-  function setStatus(msg){ els.status.textContent = msg; }
-  function clamp(x, lo, hi){ return Math.max(lo, Math.min(hi, x)); }
-  function fmt(x){ return (Number.isFinite(x) ? x.toFixed(2) : "—"); }
-
-  if (!window.MARGINALISM_CONT || !Array.isArray(window.MARGINALISM_CONT.templates)) {
-  setStatus("ERROR: data.js did not load (MARGINALISM_CONT.templates missing).");
-  return;
-}
-const TEMPLATES = window.MARGINALISM_CONT.templates;
-
-  function randUniform(lo, hi){ return lo + Math.random() * (hi - lo); }
-function randPick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
-
-// Draw parameters and enforce an interior optimum q* in (0, qMax)
-function drawParamsForTemplate(t){
-  const { a:[a0,a1], b:[b0,b1], c:[c0,c1], d:[d0,d1] } = t.ranges;
-
-  for (let tries=0; tries<200; tries++){
-    const a = randUniform(a0,a1);
-    const b = randUniform(b0,b1);
-    const c = randUniform(c0,c1);
-    const d = randUniform(d0,d1);
-
-    const qs = (a - c) / (b + d);
-
-    // want a clear interior optimum (not too close to edges)
-    if (qs > 1.0 && qs < t.qMax - 1.0 && b > 0 && d > 0) {
-      return { a,b,c,d, qs };
-    }
-  }
-
-  // fallback (should be rare): just clamp
-  const a = (a0+a1)/2, b = (b0+b1)/2, c = (c0+c1)/2, d = (d0+d1)/2;
-  const qs = clamp((a - c)/(b + d), 0, t.qMax);
-  return { a,b,c,d, qs };
-}
-
-  let _fs = 1; // canvas font-scale factor (WCAG 1.4.4)
-
-  const $chart1Desc = document.getElementById('chart1Desc');
-  const $chart2Desc = document.getElementById('chart2Desc');
-  const $chart3Desc = document.getElementById('chart3Desc');
-
-  let cur = null;
-  let q = 0;
-  let checked = false;
-
-  // MB(q)=a-bq, MC(q)=c+dq
-  const MB = (x) => cur.mb.a - cur.mb.b * x;
-  const MC = (x) => cur.mc.c + cur.mc.d * x;
-
-  // TB(q)=∫0^q MB(x) dx = a q - (b/2) q^2
-  const TB = (x) => cur.mb.a * x - 0.5 * cur.mb.b * x * x;
-
-  // TC(q)=∫0^q MC(x) dx = c q + (d/2) q^2
-  const TC = (x) => cur.mc.c * x + 0.5 * cur.mc.d * x * x;
-
-  const CNB = (x) => TB(x) - TC(x);
-
-  // Optimal q*: MB(q*)=MC(q*) => q*=(a-c)/(b+d)
-  function qStar(){
-    const a = cur.mb.a, b = cur.mb.b, c = cur.mc.c, d = cur.mc.d;
-    return clamp((a - c) / (b + d), 0, cur.qMax);
-  }
-
-  function pickScenario(){
-      return randPick(TEMPLATES);
-}
-
-  // Step size: move halfway toward q*, capped. Snap if step < 0.25.
-  function computeStep(){
-    const target = qStar();
-    const dist = Math.abs(target - q);
-    return Math.max(0.01, Math.min(0.75, dist/2));
-  }
-
-  function setQ(newQ){
-    if (!cur) return;
-    checked = false;
-    q = clamp(newQ, 0, cur.qMax);
-    els.qSlider.value = String(q);
-    renderAll();
-  }
-
-  function stepToward(dir){
-    const target = qStar();
-    const step = computeStep();
-
-    if (step < 0.25) { setQ(target); return; }
-    if (dir === "more") setQ(q + step);
-    else setQ(q - step);
-  }
-
-  function renderScenario(sc){
-    cur = sc;
-    // Draw (a,b,c,d) fresh each round and attach to cur
-    const p = drawParamsForTemplate(sc);
-    cur.mb = { a: p.a, b: p.b };
-    cur.mc = { c: p.c, d: p.d };
-    
-    checked = false;
-
-    els.scTitle.textContent = sc.title;
-    els.scDesc.textContent = sc.desc;
-
-    els.qSlider.min = 0;
-    els.qSlider.max = sc.qMax;
-    els.qSlider.step = 0.01;
-
-    const qs = qStar();
-    const startDist = 2.0 + Math.random()*2.0;
-    const startBelow = Math.random() < 0.5;
-    q = clamp(startBelow ? (qs - startDist) : (qs + startDist), 0, sc.qMax);
-    els.qSlider.value = String(q);
-
-    els.feedback.style.display = "none";
-    els.feedback.innerHTML = "";
-
-    setStatus("Use A little more / A little less to move toward MB = MC.");
-    renderAll();
-  }
-
-  function renderStep(){
-    els.stepVal.textContent = fmt(computeStep());
-  }
-
-  function renderTable(){
-    const qs = qStar();
-    const qMinus = clamp(q - 1, 0, cur.qMax);
-    const qPlus  = clamp(q + 1, 0, cur.qMax);
-
-    const rows = [
-      { label:"Current − 1", q: qMinus },
-      { label:"Current",     q: q },
-      { label:"Current + 1", q: qPlus },
-      { label:"Optimal",     q: qs }
-    ];
-
-    els.tableBody.innerHTML = rows.map(r => {
-      const isCur = Math.abs(r.q - q) < 1e-9;
-      const cls = isCur ? "cur" : (checked && r.label==="Optimal" ? "opt" : "");
-      return `
-        <tr class="${cls}">
-          <td>${r.label}</td>
-          <td>${fmt(r.q)}</td>
-          <td>${fmt(MB(r.q))}</td>
-          <td>${fmt(MC(r.q))}</td>
-          <td>${fmt(TB(r.q))}</td>
-          <td>${fmt(TC(r.q))}</td>
-          <td>${fmt(CNB(r.q))}</td>
-        </tr>
-      `;
-    }).join("");
-  }
-
-  // ----- Canvas helpers -----
-  function setupCanvas(canvas){
-    const ctx = canvas.getContext("2d");
-    const dpr = window.devicePixelRatio || 1;
-    const W = canvas.clientWidth * dpr;
-    const H = canvas.clientHeight * dpr;
-    if (canvas.width !== W || canvas.height !== H){ canvas.width = W; canvas.height = H; }
-    return { ctx, W, H, dpr };
-  }
-
-  function drawAxes(ctx, W, H, dpr, xLabel, yLabel){
-    const pad = { l: 52*dpr, r: 14*dpr, t: 14*dpr, b: 38*dpr };
-    const X0 = pad.l, X1 = W - pad.r;
-    const Y0 = pad.t, Y1 = H - pad.b;
-
-    ctx.strokeStyle = "rgba(0,0,0,0.10)";
-    ctx.lineWidth = 1*dpr;
-    for (let i=0;i<=5;i++){
-      const x = X0 + i*(X1-X0)/5;
-      ctx.beginPath(); ctx.moveTo(x,Y0); ctx.lineTo(x,Y1); ctx.stroke();
-    }
-    for (let i=0;i<=5;i++){
-      const y = Y0 + i*(Y1-Y0)/5;
-      ctx.beginPath(); ctx.moveTo(X0,y); ctx.lineTo(X1,y); ctx.stroke();
-    }
-
-    ctx.fillStyle = "rgba(0,0,0,0.70)";
-    ctx.font = `${Math.round(12*dpr*_fs)}px system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial`;
-    ctx.textAlign = "center"; ctx.textBaseline = "top";
-    ctx.fillText(xLabel, (X0+X1)/2, Y1 + 18*dpr);
-
-    ctx.save();
-    ctx.translate(X0 - 56*dpr, (Y0+Y1)/2);
-    ctx.rotate(-Math.PI/2);
-    ctx.textAlign = "center"; ctx.textBaseline = "top";
-    ctx.fillText(yLabel, 0, 0);
-    ctx.restore();
-
-    return { X0, X1, Y0, Y1 };
-  }
-
-  function drawLine(ctx, X0,X1,Y0,Y1, qMax, yMin,yMax, f, stroke, dpr){
-    const xTo = (x) => X0 + (x/qMax)*(X1-X0);
-    const yTo = (y) => Y0 + (yMax - y)/(yMax - yMin)*(Y1-Y0);
-
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 3*dpr;
-    ctx.beginPath();
-
-    const N = 200;
-    for (let i=0;i<=N;i++){
-      const x = (i/N)*qMax;
-      const y = f(x);
-      if (i===0) ctx.moveTo(xTo(x), yTo(y));
-      else ctx.lineTo(xTo(x), yTo(y));
-    }
-    ctx.stroke();
-    return { xTo, yTo };
-  }
-
-  function drawMarker(ctx, x, y, color, dpr){
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x, y, 5*dpr, 0, Math.PI*2);
-    ctx.fill();
-  }
-
-  function drawVLine(ctx, x, Y0, Y1, dpr){
-    ctx.strokeStyle = "rgba(0,0,0,0.35)";
-    ctx.lineWidth = 2*dpr;
-    ctx.setLineDash([4*dpr, 6*dpr]);
-    ctx.beginPath(); ctx.moveTo(x, Y0); ctx.lineTo(x, Y1); ctx.stroke();
-    ctx.setLineDash([]);
-  }
-
-  function drawHToYAxis(ctx, xDot, yDot, xAxisLeft, dpr){
-    ctx.strokeStyle = "rgba(0,0,0,0.30)";
-    ctx.lineWidth = 2*dpr;
-    ctx.setLineDash([4*dpr, 6*dpr]);
-    ctx.beginPath();
-    ctx.moveTo(xAxisLeft, yDot);
-    ctx.lineTo(xDot, yDot);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-
-  function drawValueAtYAxis(ctx, X0, yDot, valueText, dpr){
-  ctx.fillStyle = "rgba(0,0,0,0.65)";
-  ctx.font = `${Math.round(11*dpr*_fs)}px system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial`;
-  ctx.textAlign = "right";
-  ctx.textBaseline = "middle";
-  ctx.fillText(valueText, X0 - 12*dpr, yDot); // farther left from axis
-}
-
-  function drawXTick(ctx, x, Y1, label, dpr){
-    ctx.strokeStyle = "rgba(0,0,0,0.35)";
-    ctx.lineWidth = 2*dpr;
-    ctx.beginPath();
-    ctx.moveTo(x, Y1);
-    ctx.lineTo(x, Y1 + 6*dpr);
-    ctx.stroke();
-
-    ctx.fillStyle = "rgba(0,0,0,0.65)";
-    ctx.font = `${Math.round(12*dpr*_fs)}px system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "top";
-    ctx.fillText(label, x, Y1 + 8*dpr);
-  }
-
-  function drawLegend(ctx, X0, Y0, dpr, items){
-    const pad = 8*dpr;
-    const lineW = 18*dpr;
-    const lineH = 16*dpr;
-
-    ctx.font = `${Math.round(12*dpr*_fs)}px system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial`;
-    const widths = items.map(it => ctx.measureText(it.label).width);
-    const boxW = pad*2 + lineW + 8*dpr + Math.max(...widths);
-    const boxH = pad*2 + items.length*lineH;
-
-    ctx.fillStyle = "rgba(255,255,255,0.78)";
-    ctx.strokeStyle = "rgba(0,0,0,0.10)";
-    ctx.lineWidth = 1*dpr;
-    ctx.beginPath();
-    ctx.roundRect(X0 + 6*dpr, Y0 + 6*dpr, boxW, boxH, 10*dpr);
-    ctx.fill();
-    ctx.stroke();
-
-    let y = Y0 + 6*dpr + pad + 2*dpr;
-    for (const it of items){
-      const x = X0 + 6*dpr + pad;
-      ctx.strokeStyle = it.color;
-      ctx.lineWidth = 3*dpr;
-      ctx.beginPath();
-      ctx.moveTo(x, y + 5*dpr);
-      ctx.lineTo(x + lineW, y + 5*dpr);
-      ctx.stroke();
-
-      ctx.fillStyle = "rgba(0,0,0,0.75)";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.fillText(it.label, x + lineW + 8*dpr, y + 5*dpr);
-      y += lineH;
-    }
-  }
-
-  if (!CanvasRenderingContext2D.prototype.roundRect) {
-    CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
-      const rr = Math.min(r, w/2, h/2);
-      this.beginPath();
-      this.moveTo(x+rr, y);
-      this.arcTo(x+w, y, x+w, y+h, rr);
-      this.arcTo(x+w, y+h, x, y+h, rr);
-      this.arcTo(x, y+h, x, y, rr);
-      this.arcTo(x, y, x+w, y, rr);
-      this.closePath();
-      return this;
+  function startApp() {
+    // ── DOM refs ────────────────────────────────────────────────────────────
+    const $ = (id) => document.getElementById(id);
+    const els = {
+      newBtn:   $('newBtn'),
+      nextBtn:  $('nextBtn'),
+      whyBtn:   $('whyBtn'),
+      status:   $('status'),
+      ctxTitle: $('ctxTitle'),
+      ctxSetup: $('ctxSetup'),
+      qKicker:  $('qKicker'),
+      qTitle:   $('qTitle'),
+      choices:  $('choices'),
+      feedback: $('feedback'),
+      whyBox:   $('whyBox'),
+      score:    $('score'),
+      totTitle: $('totTitle'),
+      nbTitle:  $('nbTitle'),
+      mgTitle:  $('mgTitle'),
+      totDesc:  $('totDesc'),
+      nbDesc:   $('nbDesc'),
+      mgDesc:   $('mgDesc'),
     };
-  }
+    const panels = {
+      totals: { canvas: $('totCanvas'), wrap: $('totWrap') },
+      nb:     { canvas: $('nbCanvas'),  wrap: $('nbWrap')  },
+      marg:   { canvas: $('mgCanvas'),  wrap: $('mgWrap')  },
+    };
 
-  function updateGraphDesc(){
-    if (!cur) return;
-    const qs = qStar();
-    const mbQ = MB(q), mcQ = MC(q), mbStar = MB(qs);
-    const direction = mbQ > mcQ ? "MB exceeds MC — doing a little more would increase net benefit."
-                    : mbQ < mcQ ? "MC exceeds MB — doing a little less would increase net benefit."
-                    : "MB equals MC — this is the optimum.";
-    $chart1Desc.textContent =
-      `MB and MC curves for the current scenario. At q = ${fmt(q)}: MB = ${fmt(mbQ)}, MC = ${fmt(mcQ)}. ${direction} Optimal q* = ${fmt(qs)} where MB = MC = ${fmt(mbStar)}.`;
-    $chart3Desc.textContent =
-      `Total benefit (TB) and total cost (TC) curves. At q = ${fmt(q)}: TB = ${fmt(TB(q))}, TC = ${fmt(TC(q))}. Optimal q* = ${fmt(qs)}.`;
-    $chart2Desc.textContent =
-      `Cumulative net benefit (CNB = TB − TC) curve. At q = ${fmt(q)}: CNB = ${fmt(CNB(q))}. Maximum CNB = ${fmt(CNB(qs))} at optimal q* = ${fmt(qs)}.`;
-  }
+    const DISC_LIMIT = 5;
+    const LAB_ID     = 'marginalism';
+    const LAB_LABEL  = 'Marginal Benefit and Marginal Cost';
+    const WEEK_URL   = '/classes/econ002/discussion/week-01/';
 
-  function drawCharts(){
-    _fs = Math.max(0.75, Math.min(2.5,
-      parseFloat(getComputedStyle(document.documentElement).fontSize) / 16));
-    const qs = qStar();
+    if (DISC_MODE) {
+      const crumb = document.querySelector('.crumb-link');
+      if (crumb) { crumb.textContent = '← Week 1'; crumb.href = WEEK_URL; }
+    }
 
-    // Chart 1: MB & MC
-    {
-      const { ctx, W, H, dpr } = setupCanvas(els.chart1);
-      ctx.clearRect(0,0,W,H);
-      const { X0,X1,Y0,Y1 } = drawAxes(ctx,W,H,dpr, "q", "Marginal value");
+    function setStatus(msg) { els.status.textContent = msg; }
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+    }
 
-      const yMin = Math.min(MB(cur.qMax), MC(0), 0);
-      const yMax = Math.max(MB(0), MC(cur.qMax)) * 1.10;
+    const D = window.MARGINALISM_MCQ;
+    if (!D || !Array.isArray(D.SETS)) { setStatus('ERROR: data.js did not load.'); return; }
 
-      const mbColor = "rgba(31,119,180,0.90)";
-      const mcColor = "rgba(230,159,0,0.95)";
+    // ── State ────────────────────────────────────────────────────────────────
+    let current        = null;   // { q, set, ctx, m, opts, correctPos }
+    let queue          = [];     // disc mode: prebuilt questions
+    let queueIdx       = 0;      // questions completed so far
+    let phase          = 'idle'; // idle | unanswered | first-wrong | revising | done
+    let firstAnswerIdx = null;
+    let firstCorrect   = false;
+    let sessionFirstScore = 0;
+    let sessionFinalScore = 0;
+    let typeBag        = [];     // normal mode: every type appears once per 7
+    let lastCombo      = '';
 
-      const mbMap = drawLine(ctx,X0,X1,Y0,Y1, cur.qMax, yMin,yMax, MB, mbColor, dpr);
-      drawLine(ctx,X0,X1,Y0,Y1, cur.qMax, yMin,yMax, MC, mcColor, dpr);
+    function shuffle(a, rng) {
+      rng = rng || Math.random;
+      const b = a.slice();
+      for (let i = b.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [b[i], b[j]] = [b[j], b[i]];
+      }
+      return b;
+    }
+    const pick = (arr, rng) => arr[Math.floor((rng || Math.random)() * arr.length)];
 
-      drawLegend(ctx, X0, Y0, dpr, [
-        { label:"MB", color: mbColor },
-        { label:"MC", color: mcColor }
-      ]);
+    function makeQuestion(typeId, rng) {
+      let set, ctx, tries = 0;
+      do {
+        set = pick(D.SETS, rng);
+        ctx = pick(D.CONTEXTS, rng);
+      } while (`${set.id}/${ctx.id}` === lastCombo && ++tries < 10);
+      lastCombo = `${set.id}/${ctx.id}`;
+      const q = D.build(typeId, set, ctx, rng);
+      return { q, set, ctx, m: D.model(set) };
+    }
 
-      const xTo = mbMap.xTo, yTo = mbMap.yTo;
+    function buildQueue() {
+      const rng = (window.Session && Session.rngForLab) ? Session.rngForLab(LAB_ID) : Math.random;
+      const types = shuffle(D.TYPES.map(t => t.id), rng).slice(0, DISC_LIMIT);
+      queue = types.map(t => makeQuestion(t, rng));
+      queueIdx = sessionFirstScore = sessionFinalScore = 0;
+    }
 
-      drawXTick(ctx, xTo(0), Y1, "0", dpr);
-      drawXTick(ctx, xTo(q), Y1, fmt(q), dpr);
-
-      drawVLine(ctx, xTo(q), Y0, Y1, dpr);
-
-      const xDot = xTo(q);
-      const mbDotY = yTo(MB(q));
-      const mcDotY = yTo(MC(q));
-
-      drawHToYAxis(ctx, xDot, mbDotY, X0, dpr);
-      drawHToYAxis(ctx, xDot, mcDotY, X0, dpr);
-
-      drawValueAtYAxis(ctx, X0, mbDotY, fmt(MB(q)), dpr);
-      drawValueAtYAxis(ctx, X0, mcDotY, fmt(MC(q)), dpr);
-
-      drawMarker(ctx, xDot, mbDotY, mbColor, dpr);
-      drawMarker(ctx, xDot, mcDotY, mcColor, dpr);
-
-      if (checked){
-        drawMarker(ctx, xTo(qs), yTo(MB(qs)), "rgba(34,120,34,0.95)", dpr);
-        ctx.fillStyle = "rgba(34,120,34,0.95)";
-        ctx.font = `${Math.round(12*dpr*_fs)}px system-ui`;
-        ctx.textAlign="left"; ctx.textBaseline="bottom";
-        ctx.fillText("MB=MC", xTo(qs)+8*dpr, yTo(MB(qs))-6*dpr);
+    // ── Score display ────────────────────────────────────────────────────────
+    function updateScoreDisplay() {
+      if (DISC_MODE) {
+        els.score.textContent = queueIdx === 0
+          ? `Question 1 of ${DISC_LIMIT}`
+          : `${queueIdx} of ${DISC_LIMIT} done  |  Score: ${sessionFinalScore} / ${queueIdx}`;
+      } else {
+        els.score.textContent = `${sessionFinalScore} correct out of ${queueIdx} attempted`;
       }
     }
 
-    // Chart 3: TB & TC
-    {
-      const { ctx, W, H, dpr } = setupCanvas(els.chart3);
-      ctx.clearRect(0,0,W,H);
-      const { X0,X1,Y0,Y1 } = drawAxes(ctx,W,H,dpr, "q", "Total");
+    // ── Finish banner ────────────────────────────────────────────────────────
+    function showFinishBanner() {
+      if ($('discFinishBanner')) return;
+      if (DISC_MODE && window.Session) {
+        try {
+          if (Session.isActive()) {
+            Session.recordLabDone(LAB_ID, LAB_LABEL,
+              sessionFirstScore, sessionFinalScore, DISC_LIMIT);
+          }
+        } catch (e) { console.warn('Session.recordLabDone failed:', e); }
+      }
+      const banner = document.createElement('div');
+      banner.id = 'discFinishBanner';
+      banner.className = 'finish-banner';
+      banner.setAttribute('role', 'status');
+      banner.innerHTML = `
+        <div>
+          <div class="finish-title">✓ Lab complete — Final score: ${sessionFinalScore} / ${DISC_LIMIT}</div>
+          <div class="finish-sub">First-attempt score: ${sessionFirstScore} / ${DISC_LIMIT} &nbsp;·&nbsp;
+            Return to Week 1 when your TA is ready.</div>
+        </div>
+        <a class="finish-link" href="${WEEK_URL}">← Return to Week 1</a>`;
+      const scoreBox = els.score.closest('.box') || els.score.parentElement;
+      scoreBox.appendChild(banner);
+      els.newBtn.disabled = els.nextBtn.disabled = true;
+      els.nextBtn.classList.add('hidden');
+    }
 
-      const yMax = Math.max(TB(cur.qMax), TC(cur.qMax)) * 1.05 + 1e-9;
+    // ── Choices ─────────────────────────────────────────────────────────────
+    // Each answer is a <button>: clicking it IS the answer (no Check step).
+    // Buttons, not radios, so arrow keys never submit by accident.
+    function renderChoices() {
+      els.choices.innerHTML = current.opts.map((o, k) => `
+        <button type="button" class="choice" data-k="${k}">
+          <span class="choiceText">${escapeHtml(o.text)}</span>
+          <span class="choice-indicator" aria-hidden="true"></span>
+          <span class="sr-only choice-sr"></span>
+        </button>`).join('');
+    }
 
-      const tbColor = "rgba(31,119,180,0.90)";
-      const tcColor = "rgba(230,159,0,0.95)";
+    function choiceBtn(k) { return els.choices.querySelector(`.choice[data-k="${k}"]`); }
 
-      const tbMap = drawLine(ctx,X0,X1,Y0,Y1, cur.qMax, 0,yMax, TB, tbColor, dpr);
-      drawLine(ctx,X0,X1,Y0,Y1, cur.qMax, 0,yMax, TC, tcColor, dpr);
+    // Mark an answer right (✓) or wrong (✗): symbol + screen-reader text, not color alone.
+    function markChoice(k, kind) {
+      const b = choiceBtn(k);
+      if (!b) return;
+      b.classList.add(kind);
+      b.querySelector('.choice-indicator').textContent = kind === 'correct' ? '✓' : '✗';
+      b.querySelector('.choice-indicator').classList.add(kind);
+      b.querySelector('.choice-sr').textContent =
+        kind === 'correct' ? ' (correct answer)' : ' (your answer, not correct)';
+      b.setAttribute('aria-disabled', 'true');
+    }
 
-      drawLegend(ctx, X0, Y0, dpr, [
-        { label:"TB", color: tbColor },
-        { label:"TC", color: tcColor }
-      ]);
+    // aria-disabled (not disabled) keeps locked answers readable and keeps
+    // keyboard focus where it was.
+    function lockChoices() {
+      els.choices.querySelectorAll('.choice').forEach(b => b.setAttribute('aria-disabled', 'true'));
+    }
 
-      const xTo = tbMap.xTo, yTo = tbMap.yTo;
+    // ── Render a question ────────────────────────────────────────────────────
+    function renderQuestion(item) {
+      const q = item.q;
+      const opts = shuffle(q.choices);
+      current = Object.assign({}, item, { opts, correctPos: opts.findIndex(o => o.correct) });
+      phase          = 'unanswered';
+      firstAnswerIdx = null;
+      firstCorrect   = false;
 
-      drawXTick(ctx, xTo(0), Y1, "0", dpr);
-      drawXTick(ctx, xTo(q), Y1, fmt(q), dpr);
+      els.ctxTitle.textContent = item.ctx.title;
+      els.ctxSetup.textContent = item.ctx.setup;
+      els.qKicker.textContent  = DISC_MODE
+        ? `Question ${queueIdx + 1} of ${DISC_LIMIT} · ${q.typeTitle}`
+        : q.typeTitle;
+      els.qTitle.textContent   = q.prompt;
 
-      drawVLine(ctx, xTo(q), Y0, Y1, dpr);
+      const meas = item.ctx.measure;
+      els.totTitle.textContent = `Totals: TB and TC (${meas})`;
+      els.nbTitle.textContent  = `Net benefit: NB = TB − TC (${meas})`;
+      els.mgTitle.textContent  = `Marginals: MB and MC (${meas} per ${item.ctx.unit})`;
 
-      const xDot = xTo(q);
-      const tbDotY = yTo(TB(q));
-      const tcDotY = yTo(TC(q));
+      renderChoices();
+      els.feedback.style.display = 'none';
+      els.feedback.innerHTML     = '';
+      els.nextBtn.classList.add('hidden');
 
-      drawHToYAxis(ctx, xDot, tbDotY, X0, dpr);
-      drawHToYAxis(ctx, xDot, tcDotY, X0, dpr);
+      setStatus(`${DISC_MODE ? `Question ${queueIdx + 1} of ${DISC_LIMIT}` : 'New question'}: read the graphs, then click the answer you think is right.`);
+      updateScoreDisplay();
+      redraw();
+    }
 
-      drawValueAtYAxis(ctx, X0, tbDotY, fmt(TB(q)), dpr);
-      drawValueAtYAxis(ctx, X0, tcDotY, fmt(TC(q)), dpr);
+    function feedbackFor(idx) { return current.opts[idx].feedback; }
 
-      drawMarker(ctx, xDot, tbDotY, tbColor, dpr);
-      drawMarker(ctx, xDot, tcDotY, tcColor, dpr);
+    // ── Answer click ─────────────────────────────────────────────────────────
+    // First click = first attempt. If it is wrong, it is marked ✗ and the
+    // student gets one more click (the final answer).
+    function handleChoice(k) {
+      if (!current || phase === 'done') return;
+      const b = choiceBtn(k);
+      if (!b || b.getAttribute('aria-disabled') === 'true') return;
+      const isCorrect = k === current.correctPos;
 
-      if (checked){
-        drawMarker(ctx, xTo(qs), yTo(TB(qs)), "rgba(34,120,34,0.95)", dpr);
+      if (phase === 'unanswered') {
+        firstAnswerIdx = k;
+        firstCorrect   = isCorrect;
+        if (isCorrect) { sessionFirstScore++; finishQuestion(k, true); return; }
+        markChoice(k, 'incorrect');
+        phase = 'second-try';
+        els.feedback.style.display = 'block';
+        els.feedback.innerHTML = DISC_MODE
+          ? `<span class="tagBad">Not quite ✗</span>
+             Your first answer has been recorded. After your TA reviews it,
+             click another answer for your final try.`
+          : `<span class="tagBad">Not quite ✗</span>${escapeHtml(feedbackFor(k))}
+             <p class="explain">Click another answer for your final try.</p>`;
+        setStatus('Not quite. Click another answer for your final try.');
+        return;
+      }
+      finishQuestion(k, isCorrect);   // phase === 'second-try'
+    }
+
+    function finishQuestion(finalIdx, finalCorrect) {
+      phase = 'done';
+      if (!finalCorrect) markChoice(finalIdx, 'incorrect');
+      markChoice(current.correctPos, 'correct');
+      lockChoices();
+
+      const secondTry = finalIdx !== firstAnswerIdx;
+      const explain = `<p class="explain"><strong>Why:</strong> ${escapeHtml(current.q.explanation)}</p>`;
+      els.feedback.style.display = 'block';
+      els.feedback.innerHTML = finalCorrect
+        ? `<span class="tagOK">${secondTry ? 'Correct on second try ✓' : 'Correct ✓'}</span>${escapeHtml(feedbackFor(finalIdx))}${explain}`
+        : `<span class="tagBad">Not correct ✗</span>${escapeHtml(feedbackFor(finalIdx))}<br>
+           <strong>Correct answer:</strong> ${escapeHtml(current.opts[current.correctPos].text)}${explain}`;
+
+      recordQuestion(finalIdx, finalCorrect);
+
+      if (DISC_MODE && queueIdx >= DISC_LIMIT) {
+        setStatus('All done. Your results are recorded.');
+        return;
+      }
+      els.nextBtn.classList.remove('hidden');
+      els.nextBtn.focus();
+      setStatus(finalCorrect
+        ? 'Correct. Read the explanation, then click Next question.'
+        : 'Not correct. Read the explanation, then click Next question.');
+    }
+
+    // ── Record question ──────────────────────────────────────────────────────
+    function recordQuestion(finalIdx, finalCorrect) {
+      if (finalCorrect) sessionFinalScore++;
+      queueIdx++;
+      updateScoreDisplay();
+      if (DISC_MODE && window.Session) {
+        try {
+          if (Session.isActive()) {
+            Session.recordQuestion(
+              LAB_ID, queueIdx - 1,
+              current.q.prompt,
+              current.opts[firstAnswerIdx].text, firstCorrect,
+              current.opts[finalIdx].text,       finalCorrect
+            );
+          }
+        } catch (e) { console.warn('Session.recordQuestion failed:', e); }
+      }
+      if (DISC_MODE && queueIdx >= DISC_LIMIT) showFinishBanner();
+    }
+
+    // ── New question ─────────────────────────────────────────────────────────
+    function newQuestion() {
+      if (DISC_MODE) {
+        if (queueIdx >= DISC_LIMIT) { showFinishBanner(); return; }
+        renderQuestion(queue[queueIdx]);
+      } else {
+        if (!typeBag.length) typeBag = shuffle(D.TYPES.map(t => t.id));
+        renderQuestion(makeQuestion(typeBag.pop()));
       }
     }
 
-    // Chart 2: CNB (NOW with 0/current q ticks + dashed y guide + y-axis label)
-    {
-      const { ctx, W, H, dpr } = setupCanvas(els.chart2);
-      ctx.clearRect(0,0,W,H);
-      const { X0,X1,Y0,Y1 } = drawAxes(ctx,W,H,dpr, "q", "CNB");
+    // ═════════════════════════════════════════════════════════════════════════
+    // Canvas drawing
+    // ═════════════════════════════════════════════════════════════════════════
+    const COL = {
+      ink: '#1f2937', muted: '#596878', grid: 'rgba(31,41,55,0.08)',
+      axis: '#374151', benefit: '#2f5d7c', cost: '#b42318', net: '#155c38',
+      guide: 'rgba(55,65,81,0.55)'
+    };
+    const PAD = { l: 52, r: 16, t: 16, b: 48 }; // CSS px
+    let _fs = 1;
 
-      let ymin = Infinity, ymax = -Infinity;
-      for (let i=0;i<=200;i++){
-        const x = (i/200)*cur.qMax;
-        const y = CNB(x);
-        ymin = Math.min(ymin, y);
-        ymax = Math.max(ymax, y);
+    function setupCanvas(canvas, wrap) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = wrap.getBoundingClientRect();
+      const W = Math.round(rect.width * dpr);
+      const H = Math.round(rect.height * dpr);
+      if (!W || !H) return null;
+      if (canvas.width !== W || canvas.height !== H) {
+        canvas.width = W; canvas.height = H;
       }
-      const pad = 0.10*(ymax - ymin + 1e-9);
-      ymin -= pad; ymax += pad;
-
-      const nbMap = drawLine(ctx,X0,X1,Y0,Y1, cur.qMax, ymin,ymax, CNB, "rgba(0,0,0,0.75)", dpr);
-      const xTo = nbMap.xTo, yTo = nbMap.yTo;
-
-      // x-axis anchor ticks
-      drawXTick(ctx, xTo(0), Y1, "0", dpr);
-      drawXTick(ctx, xTo(q), Y1, fmt(q), dpr);
-
-      // vertical at q
-      drawVLine(ctx, xTo(q), Y0, Y1, dpr);
-
-      // dot + dashed horizontal to y-axis + label
-      const xDot = xTo(q);
-      const yDot = yTo(CNB(q));
-      drawHToYAxis(ctx, xDot, yDot, X0, dpr);
-      drawValueAtYAxis(ctx, X0, yDot, fmt(CNB(q)), dpr);
-      drawMarker(ctx, xDot, yDot, "rgba(0,0,0,0.75)", dpr);
-
-      if (checked){
-        drawMarker(ctx, xTo(qs), yTo(CNB(qs)), "rgba(34,120,34,0.95)", dpr);
-        ctx.fillStyle = "rgba(34,120,34,0.95)";
-        ctx.font = `${Math.round(12*dpr*_fs)}px system-ui`;
-        ctx.textAlign="left"; ctx.textBaseline="bottom";
-        ctx.fillText("Max", xTo(qs)+8*dpr, yTo(CNB(qs))-6*dpr);
-      }
+      return { ctx: canvas.getContext('2d'), dpr, W, H };
     }
+
+    function makeCoords(W, H, dpr, xMax, yMax) {
+      // Left and bottom padding grow with the font scale so axis text never collides.
+      const g = Math.max(1, _fs);
+      const p = { l: PAD.l * dpr * g, r: PAD.r * dpr, t: PAD.t * dpr, b: PAD.b * dpr * g };
+      const PW = W - p.l - p.r, PH = H - p.t - p.b;
+      return {
+        xC: x => p.l + (x / xMax) * PW,
+        yC: y => H - p.b - (y / yMax) * PH,
+        p, PW, PH
+      };
+    }
+
+    function tickStep(mx) {
+      if (mx <= 10) return 1; if (mx <= 20) return 2; if (mx <= 50) return 5;
+      if (mx <= 100) return 10; if (mx <= 200) return 20; if (mx <= 500) return 50;
+      return 100;
+    }
+    function snapUp(raw) {
+      const s = [5, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120,
+        150, 200, 250, 300, 400, 500, 600, 800, 1000];
+      return s.find(v => v >= raw) || Math.ceil(raw / 100) * 100;
+    }
+    const font = (n, dpr, w) => `${w || 600} ${Math.round(n * dpr * _fs)}px "Inter",sans-serif`;
+
+    // Spread labels so none overlap (sorted by pixel y, min gap g).
+    function spread(labels, g, top, bottom) {
+      labels.sort((a, b) => a.py - b.py);
+      labels.forEach((l, i) => {
+        l.ly = l.py;
+        if (i > 0 && l.ly < labels[i - 1].ly + g) l.ly = labels[i - 1].ly + g;
+      });
+      const over = labels.length ? labels[labels.length - 1].ly - bottom : 0;
+      if (over > 0) labels.forEach(l => { l.ly -= over; });
+      labels.forEach(l => { l.ly = Math.max(top, l.ly); });
+      return labels;
+    }
+
+    // Generic panel draw.
+    // curves: [{ f, color, dash, label, labelAt, labelSide }]
+    // points: [{ x, y, color, value, showValue }]
+    function drawPanel(panel, xMax, yMax, curves, points, xLabel) {
+      const S = setupCanvas(panel.canvas, panel.wrap);
+      if (!S) return;
+      const { ctx, dpr, W, H } = S;
+      const { xC, yC, p } = makeCoords(W, H, dpr, xMax, yMax);
+      ctx.clearRect(0, 0, W, H);
+
+      // Value labels at the y-axis (computed first so overlapping ticks can be hidden)
+      const lblH = 16 * dpr * _fs;
+      const valueLabels = spread(points.filter(pt => pt.showValue)
+        .map(pt => ({ py: yC(pt.y), text: String(pt.y), color: pt.color })), lblH + 2 * dpr,
+        p.t, H - p.b);
+
+      // grid + y ticks (about 4–6 ticks so the narrow panels stay readable)
+      const ys = [1, 2, 5, 10, 20, 25, 50, 100, 200].find(v => v >= yMax / 6) || tickStep(yMax);
+      ctx.font = font(11, dpr, 400);
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      for (let v = 0; v <= yMax + 1e-9; v += ys) {
+        const y = yC(v);
+        ctx.strokeStyle = COL.grid; ctx.lineWidth = 1 * dpr;
+        ctx.beginPath(); ctx.moveTo(p.l, y); ctx.lineTo(W - p.r, y); ctx.stroke();
+        const clash = valueLabels.some(l => Math.abs(l.ly - y) < lblH);
+        if (!clash) { ctx.fillStyle = COL.muted; ctx.fillText(String(v), p.l - 8 * dpr, y); }
+      }
+      // x ticks every whole number
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      for (let v = 0; v <= xMax; v++) {
+        const x = xC(v);
+        ctx.strokeStyle = COL.grid; ctx.lineWidth = 1 * dpr;
+        ctx.beginPath(); ctx.moveTo(x, p.t); ctx.lineTo(x, H - p.b); ctx.stroke();
+        ctx.strokeStyle = COL.axis;
+        ctx.beginPath(); ctx.moveTo(x, H - p.b); ctx.lineTo(x, H - p.b + 4 * dpr); ctx.stroke();
+        ctx.fillStyle = COL.muted; ctx.fillText(String(v), x, H - p.b + 7 * dpr);
+      }
+      // axes
+      ctx.strokeStyle = COL.axis; ctx.lineWidth = 1.5 * dpr;
+      ctx.beginPath(); ctx.moveTo(p.l, p.t); ctx.lineTo(p.l, H - p.b); ctx.lineTo(W - p.r, H - p.b); ctx.stroke();
+      // x-axis label
+      ctx.font = font(11, dpr, 600); ctx.fillStyle = COL.ink;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText(xLabel, p.l + (W - p.l - p.r) / 2, H - 4 * dpr);
+
+      // clipped curve + guide drawing
+      ctx.save();
+      ctx.beginPath(); ctx.rect(p.l, p.t, W - p.l - p.r, H - p.t - p.b); ctx.clip();
+
+      // guides (dashed, to the y-axis)
+      points.forEach(pt => {
+        ctx.strokeStyle = COL.guide; ctx.lineWidth = 1 * dpr;
+        ctx.setLineDash([4 * dpr, 4 * dpr]);
+        ctx.beginPath(); ctx.moveTo(xC(pt.x), yC(pt.y)); ctx.lineTo(p.l, yC(pt.y)); ctx.stroke();
+      });
+      ctx.setLineDash([]);
+
+      curves.forEach(cv => {
+        ctx.strokeStyle = cv.color; ctx.lineWidth = 2.5 * dpr;
+        ctx.setLineDash(cv.dash ? [8 * dpr, 6 * dpr] : []);
+        ctx.beginPath();
+        const N = 200;
+        for (let i = 0; i <= N; i++) {
+          const x = xMax * i / N;
+          const X = xC(x), Y = yC(cv.f(x));
+          if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+        }
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // curve labels
+      ctx.font = font(13, dpr, 700);
+      curves.forEach(cv => {
+        const x = cv.labelAt * xMax;
+        let X = xC(x), Y = yC(cv.f(x));
+        const off = 12 * dpr * _fs;
+        ctx.textAlign = cv.align || 'center';
+        ctx.textBaseline = 'middle';
+        Y += cv.labelSide === 'below' ? off : -off;
+        Y = Math.max(p.t + off * 0.6, Math.min(H - p.b - off * 0.6, Y));
+        ctx.lineWidth = 4 * dpr; ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.strokeText(cv.label, X, Y);
+        ctx.fillStyle = cv.color; ctx.fillText(cv.label, X, Y);
+      });
+
+      // dots
+      points.forEach(pt => {
+        ctx.fillStyle = pt.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * dpr;
+        ctx.beginPath(); ctx.arc(xC(pt.x), yC(pt.y), 5 * dpr, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      });
+
+      // value labels at the y-axis
+      ctx.font = font(11, dpr, 700);
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      valueLabels.forEach(l => {
+        const tw = ctx.measureText(l.text).width;
+        const bx = p.l - 6 * dpr - tw - 6 * dpr, bw = tw + 8 * dpr;
+        ctx.fillStyle = '#fff'; ctx.strokeStyle = l.color; ctx.lineWidth = 1.5 * dpr;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(bx, l.ly - lblH / 2, bw, lblH, 4 * dpr);
+        else ctx.rect(bx, l.ly - lblH / 2, bw, lblH);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = COL.ink; ctx.fillText(l.text, p.l - 8 * dpr, l.ly);
+        if (Math.abs(l.ly - l.py) > 1) {   // leader from nudged label to true value
+          ctx.strokeStyle = l.color; ctx.lineWidth = 1 * dpr;
+          ctx.beginPath(); ctx.moveTo(p.l - 2 * dpr, l.ly); ctx.lineTo(p.l, l.py); ctx.stroke();
+        }
+      });
+    }
+
+    function drawAll() {
+      if (!current) return;
+      const { set, m, ctx: cx, q } = current;
+      const xMax = set.xMax;
+      const unit = cx.xLabel;
+
+      // Totals
+      const totMax = snapUp(Math.max(m.TB(xMax), m.TC(xMax), m.TB(Math.min(xMax, set.a / set.b))) * 1.08);
+      const totPts = [];
+      q.marks.totals.forEach(mk => {
+        totPts.push({ x: mk.x, y: m.TB(mk.x), color: COL.benefit, showValue: mk.label });
+        totPts.push({ x: mk.x, y: m.TC(mk.x), color: COL.cost, showValue: mk.label });
+      });
+      drawPanel(panels.totals, xMax, totMax, [
+        { f: m.TB, color: COL.benefit, dash: false, label: 'TB', labelAt: 0.86, labelSide: 'above' },
+        { f: m.TC, color: COL.cost, dash: true, label: 'TC', labelAt: 0.86, labelSide: 'below', align: 'left' }
+      ], totPts, unit);
+
+      // Net benefit
+      const nbMax = snapUp(m.NB(m.xStar) * 1.12);
+      const nbPts = q.marks.nb.map(mk => ({ x: mk.x, y: m.NB(mk.x), color: COL.net, showValue: mk.label }));
+      drawPanel(panels.nb, xMax, nbMax, [
+        { f: m.NB, color: COL.net, dash: false, label: 'NB', labelAt: 0.2, labelSide: 'above', align: 'right' }
+      ], nbPts, unit);
+
+      // Marginals
+      const mgMax = snapUp(Math.max(set.a, m.MC(xMax)) * 1.05);
+      const mgPts = [];
+      q.marks.marg.forEach(mk => {
+        mgPts.push({ x: mk.x, y: m.MB(mk.x), color: COL.benefit, showValue: mk.label });
+        mgPts.push({ x: mk.x, y: m.MC(mk.x), color: COL.cost, showValue: mk.label });
+      });
+      drawPanel(panels.marg, xMax, mgMax, [
+        { f: m.MB, color: COL.benefit, dash: false, label: 'MB', labelAt: 0.1, labelSide: 'above', align: 'left' },
+        { f: m.MC, color: COL.cost, dash: true, label: 'MC', labelAt: 0.9, labelSide: 'above', align: 'right' }
+      ], mgPts, unit);
+    }
+
+    // ── Screen-reader descriptions ──────────────────────────────────────────
+    function updateGraphDesc() {
+      if (!current) return;
+      const { set, m, ctx: cx, q } = current;
+      const xMax = set.xMax, u = cx.units, meas = cx.measure;
+      const at = (list, fn) => list.length
+        ? ' Marked: ' + list.map(mk => fn(mk)).join('; ') + '.'
+        : ' No points are marked.';
+
+      els.totDesc.textContent =
+        `Totals panel. Horizontal axis: ${cx.xLabel.toLowerCase()}, 0 to ${xMax}. ` +
+        `TB (solid line) rises from 0 and gets flatter, reaching ${m.TB(xMax)} ${meas} at ${xMax} ${u}. ` +
+        `TC (dashed line) rises from 0 and gets steeper, reaching ${m.TC(xMax)} at ${xMax} ${u}. TB is never below TC.` +
+        at(q.marks.totals, mk => `at ${mk.x} ${u}, TB = ${m.TB(mk.x)} and TC = ${m.TC(mk.x)}`);
+
+      els.nbDesc.textContent =
+        `Net benefit panel. NB = TB − TC (solid line) starts at 0, rises to a peak of ${m.NB(m.xStar)} at ${m.xStar} ${u}, then falls, ending at ${m.NB(xMax)} at ${xMax} ${u}.` +
+        at(q.marks.nb, mk => mk.label
+          ? `at ${mk.x} ${u}, NB = ${m.NB(mk.x)}`
+          : `a dot on the NB line at ${mk.x} ${u}, with no value shown`);
+
+      els.mgDesc.textContent =
+        `Marginals panel. MB (solid line) falls in a straight line from ${set.a} at 0 to ${m.MB(xMax)} at ${xMax} ${u}. ` +
+        `MC (dashed line) rises in a straight line from 0 to ${m.MC(xMax)} at ${xMax} ${u}. The two lines cross at ${m.xStar} ${u}, where MB = MC = ${m.MB(m.xStar)}.` +
+        at(q.marks.marg, mk => `at ${mk.x} ${u}, MB = ${m.MB(mk.x)} and MC = ${m.MC(mk.x)}`);
+    }
+
+    function redraw() {
+      _fs = Math.max(0.75, Math.min(2.5,
+        parseFloat(getComputedStyle(document.documentElement).fontSize) / 16));
+      drawAll();
+      updateGraphDesc();
+    }
+
+    let _resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(_resizeTimer);
+      _resizeTimer = setTimeout(redraw, 80);
+    });
+
+    // ── Wire up ──────────────────────────────────────────────────────────────
+    els.newBtn.addEventListener('click', () => { newQuestion(); els.qTitle.focus(); });
+    els.nextBtn.addEventListener('click', () => {
+      newQuestion();
+      // The Next button hides; put keyboard focus on the new question instead.
+      if (!$('discFinishBanner')) els.qTitle.focus();
+    });
+    els.choices.addEventListener('click', (e) => {
+      const b = e.target.closest('.choice');
+      if (b) handleChoice(Number(b.dataset.k));
+    });
+    els.whyBtn.addEventListener('click', () => {
+      const open = els.whyBtn.getAttribute('aria-expanded') === 'true';
+      els.whyBox.hidden = open;
+      els.whyBtn.setAttribute('aria-expanded', String(!open));
+    });
+
+    updateScoreDisplay();
+
+    if (DISC_MODE) {
+      els.qTitle.textContent    = 'Waiting for session…';
+      els.ctxSetup.textContent  = 'Enter your name and session code to begin.';
+      els.choices.innerHTML     = '';
+      // Disc mode runs a fixed set of questions: "Next question" is the only way forward.
+      els.newBtn.classList.add('hidden');
+      const begin = () => {
+        buildQueue();
+        renderQuestion(queue[0]);
+      };
+      if (window.DiscussionModal) {
+        DiscussionModal.init({ weekLabel: 'Week 1 — Introduction', onReady: begin });
+      } else if (window.Session && Session.isActive()) {
+        begin();
+      }
+    } else {
+      if (!typeBag.length) typeBag = shuffle(D.TYPES.map(t => t.id));
+      renderQuestion(makeQuestion(typeBag.pop()));
+    }
+  } // end startApp
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startApp, { once: true });
+  } else {
+    startApp();
   }
-
-  function renderAll(){
-    if (!cur) return;
-    renderStep();
-    renderTable();
-    drawCharts();
-    updateGraphDesc();
-  }
-
-  function reset(){
-    if (!cur) return;
-    checked = false;
-
-    const qs = qStar();
-    const startDist = 2.0 + Math.random()*2.0;
-    const startBelow = Math.random() < 0.5;
-    setQ(startBelow ? (qs - startDist) : (qs + startDist));
-
-    els.feedback.style.display = "none";
-    els.feedback.innerHTML = "";
-    setStatus("Reset quantity. Move toward MB = MC.");
-  }
-
-  function check(){
-    if (!cur){ setStatus("Click New Scenario first."); return; }
-    checked = true;
-
-    const qs = qStar();
-    const gap = Math.abs(MB(q) - MC(q));
-    const ok = gap <= 0.05;
-
-    els.feedback.style.display = "block";
-    els.feedback.innerHTML = `
-      ${ok ? `<span class="tagOK">Close enough</span>` : `<span class="tagBad">Not yet</span>`}
-      <strong>Optimal q*</strong> is ${fmt(qs)} where <strong>MB = MC</strong>.<br>
-      At your q=${fmt(q)}, MB−MC = ${fmt(MB(q) - MC(q))}.<br><br>
-      <strong>Interpretation:</strong> If MB &gt; MC, doing a little more increases net benefit. If MB &lt; MC, doing a little less increases net benefit.
-    `;
-
-    renderAll();
-    setStatus(ok ? "Nice — you’re at the marginal optimum." : "Use the buttons to move toward MB = MC.");
-  }
-
-  // Events
-  els.newBtn.addEventListener("click", () => renderScenario(pickScenario()));
-  els.resetBtn.addEventListener("click", reset);
-  els.checkBtn.addEventListener("click", check);
-
-  els.moreBtn.addEventListener("click", () => stepToward("more"));
-  els.lessBtn.addEventListener("click", () => stepToward("less"));
-
-  els.qSlider.addEventListener("input", () => {
-    checked = false;
-    setQ(Number(els.qSlider.value));
-    els.feedback.style.display = "none";
-  });
-
-  renderScenario(pickScenario());
-});
+})();

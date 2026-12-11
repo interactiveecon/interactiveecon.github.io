@@ -1,4 +1,6 @@
 // app.js — Opportunity Cost
+// Clicking an answer submits it. A wrong first click is marked ✗ and the
+// student gets one more click (the final answer).
 // Disc mode (?disc=1): 5 questions, two-attempt flow, session score recording.
 // Normal mode: unlimited, no session recording.
 
@@ -10,8 +12,7 @@
     const $ = (id) => document.getElementById(id);
     const els = {
       newBtn:   $("newBtn"),
-      checkBtn: $("checkBtn"),
-      resetBtn: $("resetBtn"),
+      nextBtn:  $("nextBtn"),
       whyBtn:   $("whyBtn"),
       status:   $("status"),
       qTitle:   $("qTitle"),
@@ -30,6 +31,8 @@
     if (DISC_MODE) {
       const crumb = document.querySelector('.crumb-link');
       if (crumb) { crumb.textContent = '← Week 1'; crumb.href = WEEK_URL; }
+      // Disc mode runs a fixed set of questions: "Next question" is the only way forward.
+      els.newBtn.classList.add('hidden');
     }
 
     function setStatus(msg) { els.status.textContent = msg; }
@@ -128,11 +131,13 @@
       `;
       const scoreBox = els.score.closest('.box') || els.score.parentElement;
       scoreBox.appendChild(banner);
-      els.newBtn.disabled = els.checkBtn.disabled = true;
-      els.newBtn.style.opacity = els.checkBtn.style.opacity = '0.4';
+      els.newBtn.disabled = els.nextBtn.disabled = true;
+      els.nextBtn.classList.add('hidden');
     }
 
     // ── Render question ──────────────────────────────────────────────────────
+    // Each answer is a <button>: clicking it IS the answer (no Submit step).
+    // Buttons, not radios, so arrow keys never submit by accident.
     function renderScenario(sc) {
       current        = sc;
       phase          = 'unanswered';
@@ -147,176 +152,105 @@
       current._opts       = opts;
       current._correctPos = opts.findIndex(o => o.origIndex === sc.correct);
 
-      // Build fresh radio inputs — no disabled state
       els.choices.innerHTML = opts.map((o, k) => `
-        <label class="choice" id="choiceLabel-${k}">
-          <input type="radio" name="oc" value="${k}">
-          <div class="choiceText">${escapeHtml(o.text)}</div>
-        </label>
+        <button type="button" class="choice" data-k="${k}">
+          <span class="choiceText">${escapeHtml(o.text)}</span>
+          <span class="choice-indicator" aria-hidden="true"></span>
+          <span class="sr-only choice-sr"></span>
+        </button>
       `).join("");
 
       els.feedback.style.display = "none";
       els.feedback.innerHTML     = "";
       els.whyBox.style.display   = "none";
-      els.checkBtn.textContent   = 'Submit';
-      els.checkBtn.disabled      = false;
-      els.resetBtn.disabled      = false;
+      els.whyBtn.setAttribute("aria-expanded", "false");
+      els.nextBtn.classList.add('hidden');
 
-      setStatus(`${DISC_MODE ? `Question ${queueIdx+1} of ${DISC_LIMIT}` : 'New question'} — pick an answer, then click Submit.`);
+      setStatus(`${DISC_MODE ? `Question ${queueIdx+1} of ${DISC_LIMIT}` : 'New question'} — click the answer you think is right.`);
       updateScoreDisplay();
     }
 
-    // ── Re-render just the choices in revise mode ────────────────────────────
-    // Rebuilds HTML fresh so there are no disabled inputs to fight with.
-    // Pre-selects their original answer. Highlights their wrong answer in red.
-    function renderChoicesForRevision() {
-      const opts = current._opts;
-      els.choices.innerHTML = opts.map((o, k) => {
-        let style = '';
-        let indicator = '';
-        if (k === firstAnswerIdx) {
-          style = 'border-color:rgba(180,35,24,0.5);background:rgba(180,35,24,0.05);';
-          indicator = '<span class="choice-indicator incorrect" aria-hidden="true">✗</span>';
-        }
-        const checked = k === firstAnswerIdx ? 'checked' : '';
-        return `
-          <label class="choice" id="choiceLabel-${k}" style="${style}">
-            <input type="radio" name="oc" value="${k}" ${checked}>
-            <div class="choiceText">${escapeHtml(o.text)}</div>
-            ${indicator}
-          </label>
-        `;
-      }).join("");
+    function choiceBtn(k) { return els.choices.querySelector(`.choice[data-k="${k}"]`); }
+
+    // Mark an answer right (✓) or wrong (✗): symbol + screen-reader text, not color alone.
+    function markChoice(k, kind) {
+      const b = choiceBtn(k);
+      if (!b) return;
+      b.classList.add(kind);
+      b.querySelector('.choice-indicator').textContent = kind === 'correct' ? '✓' : '✗';
+      b.querySelector('.choice-sr').textContent =
+        kind === 'correct' ? ' (correct answer)' : ' (your answer, not correct)';
+      b.setAttribute('aria-disabled', 'true');
     }
 
-    // ── Lock choices after final submit ─────────────────────────────────────
-    function lockChoicesWithResult(finalIdx) {
-      const opts = current._opts;
-      els.choices.innerHTML = opts.map((o, k) => {
-        let style = '';
-        let indicator = '';
-        if (k === current._correctPos) {
-          style = 'border-color:rgba(27,127,75,0.6);background:rgba(27,127,75,0.07);';
-          indicator = '<span class="choice-indicator correct" aria-hidden="true">✓</span>';
-        } else if (k === finalIdx && k !== current._correctPos) {
-          style = 'border-color:rgba(180,35,24,0.6);background:rgba(180,35,24,0.07);';
-          indicator = '<span class="choice-indicator incorrect" aria-hidden="true">✗</span>';
-        }
-        const checked = k === finalIdx ? 'checked' : '';
-        return `
-          <label class="choice" id="choiceLabel-${k}" style="${style}">
-            <input type="radio" name="oc" value="${k}" ${checked} disabled>
-            <div class="choiceText">${escapeHtml(o.text)}</div>
-            ${indicator}
-          </label>
-        `;
-      }).join("");
+    // aria-disabled (not disabled) keeps the locked answers readable and keeps
+    // keyboard focus where it was.
+    function lockChoices() {
+      els.choices.querySelectorAll('.choice').forEach(b => b.setAttribute('aria-disabled', 'true'));
     }
 
-    // ── Submit handler ───────────────────────────────────────────────────────
-    function handleSubmit() {
-      if (!current) { setStatus("Click New Scenario first."); return; }
+    // ── Answer click ─────────────────────────────────────────────────────────
+    // First click = first attempt. If it is wrong, it is marked ✗ and the
+    // student gets one more click (the final answer).
+    function handleChoice(k) {
+      if (!current || phase === 'done') return;
+      const b = choiceBtn(k);
+      if (!b || b.getAttribute('aria-disabled') === 'true') return;
+      const isCorrect = k === current._correctPos;
 
-      // ── First submission ─────────────────────────────────────────────────
       if (phase === 'unanswered') {
-        const sel = els.choices.querySelector('input[name="oc"]:checked');
-        if (!sel) { setStatus("Please select an answer first."); return; }
-
-        firstAnswerIdx = Number(sel.value);
-        firstCorrect   = firstAnswerIdx === current._correctPos;
-        if (firstCorrect) sessionFirstScore++;
-
-        // Lock all choices; show red on wrong answer only
-        els.choices.querySelectorAll('input[name="oc"]').forEach(inp => inp.disabled = true);
-        if (!firstCorrect) {
-          const lbl = $(`choiceLabel-${firstAnswerIdx}`);
-          if (lbl) {
-            lbl.style.borderColor = 'rgba(180,35,24,0.6)';
-            lbl.style.background = 'rgba(180,35,24,0.07)';
-            const ind = document.createElement('span');
-            ind.className = 'choice-indicator incorrect';
-            ind.setAttribute('aria-hidden', 'true');
-            ind.textContent = '✗';
-            lbl.appendChild(ind);
-          }
+        firstAnswerIdx = k;
+        firstCorrect   = isCorrect;
+        if (isCorrect) {
+          sessionFirstScore++;
+          finishQuestion(k, true);
+          return;
         }
-
+        markChoice(k, 'incorrect');
+        phase = 'second-try';
         els.feedback.style.display = "block";
-        phase = 'first-submitted';
-
-        if (firstCorrect) {
-          const lbl = $(`choiceLabel-${firstAnswerIdx}`);
-          if (lbl) {
-            lbl.style.borderColor = 'rgba(27,127,75,0.6)';
-            lbl.style.background = 'rgba(27,127,75,0.07)';
-            const ind = document.createElement('span');
-            ind.className = 'choice-indicator correct';
-            ind.setAttribute('aria-hidden', 'true');
-            ind.textContent = '✓';
-            lbl.appendChild(ind);
-          }
-          els.feedback.innerHTML = `
-            <span class="tagOK">Correct</span>
-            <strong>Opportunity cost:</strong> ${escapeHtml(current._opts[current._correctPos].text)}<br>
-            <strong>Explanation:</strong> ${escapeHtml(current.explain)}
-          `;
-          recordQuestion(firstAnswerIdx, true);
-          els.checkBtn.textContent = 'Next →';
-          setStatus("Correct! Click Next → for the next question.");
-        } else {
-          els.feedback.innerHTML = DISC_MODE
-            ? `<span class="tagBad">Not quite</span>
-               Your answer has been marked. After your TA reviews the correct answer,
-               click <strong>Revise</strong> to update your answer.`
-            : `<span class="tagBad">Not quite</span>
-               Click <strong>Revise</strong> to change your answer.`;
-          els.checkBtn.textContent = 'Revise';
-          setStatus(DISC_MODE ? "Click Revise after TA review." : "Click Revise to try again.");
-        }
-
-      // ── Open revision ────────────────────────────────────────────────────
-      } else if (phase === 'first-submitted' && els.checkBtn.textContent === 'Revise') {
-        phase = 'revising';
-        // Rebuild choices HTML fresh — no disabled inputs, original wrong answer pre-selected in red
-        renderChoicesForRevision();
-        els.checkBtn.textContent = 'Submit Final';
-        els.feedback.innerHTML   = `<em>Change your answer if needed, then click <strong>Submit Final</strong>.</em>`;
-        setStatus("Select your answer and click Submit Final.");
-
-      // ── Final submission ─────────────────────────────────────────────────
-      } else if (phase === 'revising') {
-        const sel      = els.choices.querySelector('input[name="oc"]:checked');
-        const finalIdx = sel ? Number(sel.value) : firstAnswerIdx;
-        const finalCorrect = finalIdx === current._correctPos;
-
-        // Rebuild choices locked with green/red result
-        lockChoicesWithResult(finalIdx);
-
-        recordQuestion(finalIdx, finalCorrect);
-        phase = 'done';
-
-        const correctText = current._opts[current._correctPos].text;
-        const finalText   = current._opts[finalIdx].text;
-        els.feedback.style.display = "block";
-        els.feedback.innerHTML = finalCorrect
-          ? `<span class="tagOK">Correct after revision</span>
-             <strong>Opportunity cost:</strong> ${escapeHtml(correctText)}<br>
-             <strong>Explanation:</strong> ${escapeHtml(current.explain)}`
-          : `<span class="tagBad">Incorrect</span>
-             You chose: ${escapeHtml(finalText)}<br>
-             <strong>Correct answer:</strong> ${escapeHtml(correctText)}<br>
-             <strong>Explanation:</strong> ${escapeHtml(current.explain)}`;
-
-        updateScoreDisplay();
-        els.checkBtn.textContent = 'Next →';
-        setStatus(DISC_MODE
-          ? `${queueIdx} of ${DISC_LIMIT} done — click Next → to continue.`
-          : "Click Next → for the next question.");
-
-      // ── Next → ──────────────────────────────────────────────────────────
-      } else if (els.checkBtn.textContent === 'Next →') {
-        newScenario();
+        els.feedback.innerHTML = DISC_MODE
+          ? `<span class="tagBad">Not quite ✗</span>
+             Your first answer has been recorded. After your TA reviews it,
+             click another answer for your final try.`
+          : `<span class="tagBad">Not quite ✗</span>
+             Click another answer for your final try.`;
+        setStatus("Not quite. Click another answer for your final try.");
+        return;
       }
+
+      // phase === 'second-try'
+      finishQuestion(k, isCorrect);
+    }
+
+    function finishQuestion(finalIdx, finalCorrect) {
+      phase = 'done';
+      if (!finalCorrect) markChoice(finalIdx, 'incorrect');
+      markChoice(current._correctPos, 'correct');
+      lockChoices();
+
+      const secondTry   = finalIdx !== firstAnswerIdx;
+      const correctText = current._opts[current._correctPos].text;
+      const finalText   = current._opts[finalIdx].text;
+      const tag = finalCorrect
+        ? `<span class="tagOK">${secondTry ? 'Correct on second try ✓' : 'Correct ✓'}</span>`
+        : `<span class="tagBad">Not correct ✗</span>You chose: ${escapeHtml(finalText)}<br>`;
+      els.feedback.style.display = "block";
+      els.feedback.innerHTML = `${tag}
+        <strong>Opportunity cost:</strong> ${escapeHtml(correctText)}<br>
+        <strong>Explanation:</strong> ${escapeHtml(current.explain)}`;
+
+      recordQuestion(finalIdx, finalCorrect);
+
+      if (DISC_MODE && queueIdx >= DISC_LIMIT) {
+        setStatus("All done. Your results are recorded.");
+        return;
+      }
+      els.nextBtn.classList.remove('hidden');
+      els.nextBtn.focus();
+      setStatus(finalCorrect
+        ? "Correct. Read the explanation, then click Next question."
+        : "Not correct. Read the explanation, then click Next question.");
     }
 
     // ── Record question ──────────────────────────────────────────────────────
@@ -354,16 +288,17 @@
       }
     }
 
-    function resetChoice() {
-      if (phase !== 'unanswered') return;
-      els.choices.querySelectorAll('input[name="oc"]').forEach(r => r.checked = false);
-      setStatus("Selection cleared. Choose an answer and click Submit.");
-    }
-
     // ── Wire up ──────────────────────────────────────────────────────────────
-    els.newBtn.addEventListener("click",   newScenario);
-    els.checkBtn.addEventListener("click", handleSubmit);
-    els.resetBtn.addEventListener("click", resetChoice);
+    els.newBtn.addEventListener("click",  newScenario);
+    els.nextBtn.addEventListener("click", () => {
+      newScenario();
+      // The Next button hides; put keyboard focus on the new question instead.
+      if (!$('discFinishBanner')) els.qTitle.focus();
+    });
+    els.choices.addEventListener("click", (e) => {
+      const b = e.target.closest('.choice');
+      if (b) handleChoice(Number(b.dataset.k));
+    });
     els.whyBtn.addEventListener("click", () => {
       const isVisible = els.whyBox.style.display === "block";
       els.whyBox.style.display = isVisible ? "none" : "block";

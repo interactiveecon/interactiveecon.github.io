@@ -1,5 +1,5 @@
 // data.js
-// 50 opportunity cost MCQ scenarios (4 options each)
+// 40 opportunity cost MCQ scenarios (4 options each)
 
 window.OPPCOST_MCQ = {
   scenarios: [
@@ -31,16 +31,16 @@ window.OPPCOST_MCQ = {
     },
     {
       id: "s03",
-      title: "Movie night",
-      desc: "You can go to a movie ($14 ticket) or stay home and do a gig that would pay $60.\nYou choose the movie.\n\nWhat is the opportunity cost of going to the movie?",
+      title: "Free movie night",
+      desc: "Your dorm is showing a free movie tonight. You could watch it or do a gig that would pay $60. You have time for only one.\nYou go to the movie.\n\nWhat is the opportunity cost of going to the movie?",
       options: [
         "The $60 you give up by not doing the gig",
-        "The $14 ticket price",
-        "Both $60 and $14 (add them together)",
+        "Nothing, because the movie is free",
+        "The price of a movie ticket at a theater",
         "Nothing, because movies are leisure"
       ],
       correct: 0,
-      explain: "Opportunity cost is the value of the next best alternative (the gig). The ticket is an explicit payment, but the question asks for the opportunity cost."
+      explain: "Opportunity cost is your next best option. The movie costs no money, but it uses the evening you could have spent on the $60 gig, so the $60 is what you give up. You never would have bought a theater ticket tonight, so that is not something you give up."
     },
     {
       id: "s04",
@@ -84,16 +84,16 @@ window.OPPCOST_MCQ = {
     },
     {
       id: "s07",
-      title: "Cooking vs takeout",
-      desc: "Ordering takeout costs $18. Cooking costs no extra money but takes time.\nAssume your next best alternative is ordering takeout.\nYou choose to cook.\n\nWhat is the opportunity cost of cooking?",
+      title: "Cooking vs a dinner party",
+      desc: "You have one free evening. You can cook a week's worth of meals, or go to a friend's dinner party where the food is free. You would enjoy the party, but you decide to cook.\nYour next best alternative is the dinner party.\n\nWhat is the opportunity cost of cooking?",
       options: [
-        "The $18 takeout you give up",
-        "The ingredients you already have at home",
-        "Nothing, because cooking is free",
-        "The fact that takeout is unhealthy"
+        "The evening at your friend's dinner party",
+        "Nothing, because the party food would have been free",
+        "The meals you will eat later this week",
+        "The time your friend spent cooking for the party"
       ],
       correct: 0,
-      explain: "If the next best alternative is takeout, the opportunity cost of cooking is giving up that alternative (here: $18 takeout)."
+      explain: "Opportunity cost is the next best option you give up: the dinner party. It still counts even though the party would have cost you no money, because you give up the evening there. The meals you eat later are a benefit of cooking, not a cost, and your friend's time is not something you give up."
     },
     {
       id: "s08",
@@ -149,19 +149,6 @@ window.OPPCOST_MCQ = {
       explain: "Even with a free ticket, you give up the next best alternative—working for $80."
     },
     {
-      id: "s12",
-      title: "Toll road choice",
-      desc: "You can take a faster route that costs $6 in tolls or a slower route with no toll.\nYou take the faster route.\n\nWhat is the opportunity cost of taking the faster route?",
-      options: [
-        "The $6 toll you give up to save time",
-        "The time you saved (that’s a benefit, not the cost here)",
-        "Your car payment",
-        "Gas you would have used either way"
-      ],
-      correct: 0,
-      explain: "Relative to the free route, you give up $6 to save time. The opportunity cost here is the $6 toll."
-    },
-    {
       id: "s13",
       title: "Picking up a shift",
       desc: "You can pick up an extra shift for $70 or attend a club meeting you value.\nYou pick up the shift.\nAssume the next best alternative is the club meeting.\n\nWhat is the opportunity cost of working the extra shift?",
@@ -215,19 +202,6 @@ window.OPPCOST_MCQ = {
       explain: "The next best alternative is earning $120 on the project. That forgone $120 is the opportunity cost."
     },
     {
-      id: "s17",
-      title: "Buying coffee",
-      desc: "You stop for coffee on the way to class and pay $5.\nAssume the next best alternative was making coffee at home for $1.\n\nWhat is the opportunity cost of buying coffee?",
-      options: [
-        "The $1 home coffee you give up",
-        "The full $5 you paid",
-        "Your time waiting in line",
-        "Your caffeine level"
-      ],
-      correct: 0,
-      explain: "Opportunity cost is the value of the next best alternative—here, making coffee at home for $1."
-    },
-    {
       id: "s18",
       title: "Streaming vs reading",
       desc: "You can watch a show or read for an hour.\nYou watch the show.\nAssume your next best alternative is reading.\n\nWhat is the opportunity cost of watching the show?",
@@ -239,19 +213,6 @@ window.OPPCOST_MCQ = {
       ],
       correct: 0,
       explain: "Opportunity cost is the value of the next best alternative—reading."
-    },
-    {
-      id: "s19",
-      title: "Parking spot choice",
-      desc: "You can park for free far away and walk 15 minutes, or pay $8 to park close.\nYou pay $8.\n\nWhat is the opportunity cost of parking close?",
-      options: [
-        "The free parking option you give up (saving $8 but walking 15 minutes)",
-        "The $8 payment itself",
-        "Your walking shoes",
-        "The time you spent driving"
-      ],
-      correct: 0,
-      explain: "Opportunity cost is the value of the next best alternative you give up—the free parking option (saving $8 but walking)."
     },
     {
       id: "s20",
@@ -271,10 +232,15 @@ window.OPPCOST_MCQ = {
     {
       id: "s21",
       title: "Weekend trip",
-      desc: "You can go on a weekend trip costing $150 or work extra hours and earn $220.\nYou go on the trip.\n\nWhat is the opportunity cost of going on the trip?",
-      options: ["The $220 you give up by not working", "The $150 you spend on the trip", "Both $220 and $150 added together", "Nothing because it’s the weekend"],
+      desc: "A friend invites you on a weekend camping trip and is paying for everything. You could instead work extra hours and earn $220. You have time for only one.\nYou go on the trip.\n\nWhat is the opportunity cost of going on the trip?",
+      options: [
+        "The $220 you give up by not working",
+        "Nothing, because your friend pays for everything",
+        "The amount your friend spends on the trip",
+        "Nothing, because it's the weekend"
+      ],
       correct: 0,
-      explain: "The opportunity cost is the value of the next best alternative—earning $220."
+      explain: "Opportunity cost is the next best option you give up: working for $220. The trip costs you no money, but it uses time you could have spent earning $220. What your friend spends is not something you give up."
     },
     {
       id: "s22",
@@ -318,22 +284,6 @@ window.OPPCOST_MCQ = {
       explain: "If Job A is the next best alternative, the opportunity cost is the higher earnings you give up by not choosing Job A."
     },
     {
-      id: "s27",
-      title: "Buying a used bike",
-      desc: "You buy a used bike for $120. The next best alternative is taking the bus for $2 per ride.\nAssume you would take 50 rides.\n\nWhat is the opportunity cost of buying the bike (as framed)?",
-      options: ["The bus rides you give up (50 rides at $2 each)", "The $120 you paid for the bike", "The repair costs you might face", "The exercise you gain"],
-      correct: 0,
-      explain: "Given the framing, the next best alternative is bus rides. The opportunity cost is giving up those rides (50×$2)."
-    },
-    {
-      id: "s28",
-      title: "Library vs café",
-      desc: "You can study at the library for free or study at a café where you would buy a $6 drink.\nYou study at the café.\nAssume the next best alternative is the library.\n\nWhat is the opportunity cost of studying at the café?",
-      options: ["The free library study option you give up", "The $6 drink you buy", "Your tuition", "Your exam grade"],
-      correct: 0,
-      explain: "Opportunity cost is the next best alternative you give up—studying at the library for free."
-    },
-    {
       id: "s29",
       title: "Working out vs sleeping",
       desc: "You can sleep an extra hour or work out.\nYou work out.\nAssume your next best alternative is sleeping.\n\nWhat is the opportunity cost of working out?",
@@ -352,19 +302,6 @@ window.OPPCOST_MCQ = {
 
    // Replace the template block with these 20 scenarios (s31–s50)
 
-{
-  id: "s31",
-  title: "Carpool vs driving alone",
-  desc: "You can drive alone to campus and pay $10 for parking, or carpool and split parking so you would pay $4.\nYou choose to drive alone.\nAssume your next best alternative is carpooling.\n\nWhat is the opportunity cost of driving alone?",
-  options: [
-    "The carpool option you give up (including saving $6 on parking)",
-    "The $10 parking fee you pay",
-    "Your car insurance",
-    "The gas you would have used either way"
-  ],
-  correct: 0,
-  explain: "Opportunity cost is the value of the next best alternative you give up—here, carpooling (including the parking savings)."
-},
 {
   id: "s32",
   title: "Concert vs exam prep",
@@ -496,32 +433,6 @@ window.OPPCOST_MCQ = {
   explain: "If selling is the next best alternative, the opportunity cost is the $150 you could have received."
 },
 {
-  id: "s42",
-  title: "Campus meal plan choice",
-  desc: "You can buy a campus meal plan for $400 or cook at home for $280.\nYou buy the meal plan.\nAssume the next best alternative is cooking at home.\n\nWhat is the opportunity cost of buying the meal plan?",
-  options: [
-    "The cooking-at-home option you give up (saving $120)",
-    "The $400 you pay",
-    "Your grocery store membership",
-    "The time you spend eating"
-  ],
-  correct: 0,
-  explain: "Opportunity cost is the value of the next best alternative forgone—cooking at home for $280 (saving $120)."
-},
-{
-  id: "s43",
-  title: "Buying a coffee maker",
-  desc: "You consider buying a coffee maker for $60. Your next best alternative is buying coffee out each morning for $3.\nYou buy the coffee maker.\nAssume you would have bought coffee out for 30 mornings.\n\nWhat is the opportunity cost of buying the coffee maker (as framed)?",
-  options: [
-    "The 30 coffees you would have bought out (30 × $3)",
-    "The $60 price of the coffee maker",
-    "The electricity used by the coffee maker",
-    "The taste of homemade coffee"
-  ],
-  correct: 0,
-  explain: "Given the framing, the next best alternative is buying coffee out. The opportunity cost is giving up those purchases (30×$3)."
-},
-{
   id: "s44",
   title: "Extra practice problems",
   desc: "You can do extra practice problems for an hour or watch a sports game.\nYou do practice problems.\nAssume your next best alternative is watching the game.\n\nWhat is the opportunity cost of doing practice problems?",
@@ -535,19 +446,6 @@ window.OPPCOST_MCQ = {
   explain: "Opportunity cost is the next best alternative forgone—watching the game."
 },
 {
-  id: "s45",
-  title: "Taking a train vs driving",
-  desc: "You can drive to a nearby city for $25 in gas or take a train for $40.\nYou take the train.\nAssume your next best alternative is driving.\n\nWhat is the opportunity cost of taking the train?",
-  options: [
-    "The driving option you give up (including saving $15)",
-    "The $40 train ticket",
-    "Your car insurance payment",
-    "The time spent traveling (both options require time)"
-  ],
-  correct: 0,
-  explain: "Opportunity cost is the value of the next best alternative forgone—driving (which would have cost $25 instead of $40)."
-},
-{
   id: "s46",
   title: "Picking a project topic",
   desc: "You can write a paper on Topic A or Topic B.\nYou choose Topic A.\nAssume your next best alternative is Topic B, which you believe you would enjoy more.\n\nWhat is the opportunity cost of choosing Topic A?",
@@ -559,19 +457,6 @@ window.OPPCOST_MCQ = {
   ],
   correct: 0,
   explain: "Opportunity cost is the value of the next best alternative forgone—here, doing Topic B."
-},
-{
-  id: "s47",
-  title: "Buying a season pass",
-  desc: "You can buy a season pass for $180 or buy single tickets for $15 each.\nYou buy the season pass.\nAssume the next best alternative is single tickets.\nYou expect you would attend 10 games.\n\nWhat is the opportunity cost of buying the season pass (as framed)?",
-  options: [
-    "The 10 single tickets you would have bought (10 × $15)",
-    "The $180 you paid",
-    "The snacks you buy at games",
-    "The enjoyment of games"
-  ],
-  correct: 0,
-  explain: "Given the framing, the next best alternative is buying single tickets for 10 games. The opportunity cost is that alternative (10×$15)."
 },
 {
   id: "s48",

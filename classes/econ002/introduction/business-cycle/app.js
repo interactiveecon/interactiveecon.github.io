@@ -1,606 +1,633 @@
-// app.js — Business Cycle Anatomy
-// Disc mode (?disc=1): 3 scenarios, two-attempt flow, session recording.
-// Normal mode: unlimited scenarios, no session recording.
+// app.js — The Business Cycle
+// One multiple-choice question at a time about a freshly drawn graph of
+// output over time (and, for unemployment questions, the unemployment rate).
+// Disc mode (?disc=1): 5 questions, all four types, two-attempt flow,
+// session score recording. Normal mode: unlimited, no session recording.
+// Clicking an answer submits it. A wrong first click is marked ✗ and the
+// student gets one more click (the final answer).
 
-// Load session.js dynamically when in disc mode, then boot the app
 (function () {
+  'use strict';
   const DISC_MODE = new URLSearchParams(location.search).get('disc') === '1';
-  function boot() {
-    window.addEventListener("DOMContentLoaded", initApp);
-    if (document.readyState !== 'loading') initApp();
-  }
-  if (DISC_MODE && !window.Session) {
-    const scr = document.createElement('script');
-    scr.src = '/assets/session.js';
-    scr.onload = boot;
-    document.head.appendChild(scr);
-  } else {
-    boot();
-  }
-})();
 
-function initApp() {
-  if (initApp._ran) return; initApp._ran = true;
-  const $ = (id) => document.getElementById(id);
+  function startApp() {
+    // ── DOM refs ────────────────────────────────────────────────────────────
+    const $ = (id) => document.getElementById(id);
+    const els = {
+      newBtn:   $("newBtn"),
+      nextBtn:  $("nextBtn"),
+      whyBtn:   $("whyBtn"),
+      status:   $("status"),
+      qTitle:   $("qTitle"),
+      qDesc:    $("qDesc"),
+      choices:  $("choices"),
+      feedback: $("feedback"),
+      whyBox:   $("whyBox"),
+      score:    $("score"),
+      outCanvas: $("outCanvas"), outWrap: $("outWrap"), outDesc: $("outDesc"),
+      uCanvas:   $("uCanvas"),   uWrap:   $("uWrap"),   uDesc:   $("uDesc"),
+      uBlock:    $("uBlock"),
+    };
 
-  // ── Disc mode ─────────────────────────────────────────────────────────────
-  const DISC_MODE  = new URLSearchParams(location.search).get('disc') === '1';
-  const DISC_LIMIT = 3;
-  const LAB_ID     = 'business-cycle';
-  const LAB_LABEL  = 'Business Cycle Anatomy';
-  const WEEK_URL   = '/classes/econ002/discussion/week-01/';
+    const DISC_LIMIT = 5;
+    const LAB_ID     = 'business-cycle';
+    const LAB_LABEL  = 'The Business Cycle';
+    const WEEK_URL   = '/classes/econ002/discussion/week-01/';
 
-  if (DISC_MODE) {
-    const crumb = document.querySelector('.crumb-link');
-    if (crumb) { crumb.textContent = '← Week 1'; crumb.href = WEEK_URL; }
-  }
-
-  const els = {
-    newBtn:     $("newBtn"),
-    modePeak:   $("modePeak"),
-    modeTrough: $("modeTrough"),
-    checkBtn:   $("checkBtn"),
-    resetBtn:   $("resetBtn"),
-    status:     $("status"),
-    scTitle:    $("scTitle"),
-    scDesc:     $("scDesc"),
-    hintBox:    $("hintBox"),
-    stepText:   $("stepText"),
-    feedback:   $("feedback"),
-    gdpCanvas:  $("gdpChart"),
-    uCanvas:    $("uChart"),
-  };
-
-  function setStatus(msg) { els.status.textContent = msg; }
-  function showFeedback(html) { els.feedback.style.display = "block"; els.feedback.innerHTML = html; }
-  function hideFeedback()     { els.feedback.style.display = "none";  els.feedback.innerHTML = ""; }
-
-  // ── Canvas font scale (WCAG 1.4.4) ───────────────────────────────────────
-  // Recomputed at the start of every full redraw so canvas text respects the
-  // user's browser font-size preference.
-  let _fs = 1;
-
-  // ── Canvas accessibility descriptions ─────────────────────────────────────
-  const $gdpDesc = $('gdpChartDesc');
-  const $uDesc   = $('uChartDesc');
-
-  function updateGraphDesc() {
-    if (!$gdpDesc || !$uDesc) return;
-    if (!gdp.length) {
-      $gdpDesc.textContent = 'Real GDP chart not yet loaded. Click New Scenario to begin.';
-      $uDesc.textContent   = 'Unemployment rate chart not yet loaded.';
-      return;
-    }
-    const showTrue = (phase === 'first-submitted' && firstWasCorrect)
-                   || phase === 'revising'
-                   || phase === 'done';
-
-    let gdpTxt = `Real GDP over ${T} time periods. `;
-    if (gdpCursor !== null) {
-      gdpTxt += `Keyboard cursor at time ${gdpCursor} (GDP index ${gdp[gdpCursor].toFixed(1)}). `;
-    }
-    if (placedPeakIdx   != null) gdpTxt += `Your peak marker at time ${placedPeakIdx}. `;
-    if (placedTroughIdx != null) gdpTxt += `Your trough marker at time ${placedTroughIdx}. `;
-    if (showTrue && truePeakIdx != null && trueTroughIdx != null) {
-      gdpTxt += `Correct peak at time ${truePeakIdx}, correct trough at time ${trueTroughIdx}. `
-              + `Recession shaded from time ${truePeakIdx} to ${trueTroughIdx}.`;
-    }
-    $gdpDesc.textContent = gdpTxt;
-
-    let uTxt = `Unemployment rate over ${T} time periods. `
-             + `Unemployment rises during recessions and typically peaks after the GDP trough.`;
-    if (showTrue && truePeakIdx != null && trueTroughIdx != null) {
-      uTxt += ` Recession period (time ${truePeakIdx} to ${trueTroughIdx}) is shaded.`;
-    }
-    $uDesc.textContent = uTxt;
-  }
-
-  const DATA = window.BCYCLE_DATA;
-  if (!DATA) { setStatus("ERROR: data.js did not load."); return; }
-
-  const T = DATA.T;
-
-  // ── Chart state ───────────────────────────────────────────────────────────
-  let curMeta = null;
-  let t = [], gdp = [], unemp = [];
-  let truePeakIdx = null, trueTroughIdx = null;
-  let placedPeakIdx = null, placedTroughIdx = null;
-  let mode = "PEAK";
-
-  // Keyboard cursor position on the GDP time axis (null = no cursor)
-  let gdpCursor = null;
-
-  // phase: 'placing' | 'first-submitted' | 'revising' | 'done'
-  let phase = 'placing';
-
-  // Disc mode score tracking
-  let discQueue           = [];
-  let scenariosCompleted  = 0;
-  let firstCorrectCount   = 0;
-  let finalCorrectCount   = 0;
-  let discDone            = false;
-
-  // Per-scenario first attempt
-  let firstPeakIdx   = null;
-  let firstTroughIdx = null;
-  let firstWasCorrect = false;
-
-  function rand(lo, hi, rng) { return lo + (rng ? rng() : Math.random())*(hi-lo); }
-
-  function scenarioRng(idx) {
-    if (!DISC_MODE || !window.Session) return null;
-    return Session.rngForLab(LAB_ID + '|scenario' + idx);
-  }
-  function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
-
-  function argMaxInRange(arr, a, b) {
-    const lo = clamp(Math.floor(a), 0, arr.length-1);
-    const hi = clamp(Math.floor(b), 0, arr.length-1);
-    let best = lo, bestV = arr[lo];
-    for (let i=lo; i<=hi; i++) if (arr[i]>bestV) { bestV=arr[i]; best=i; }
-    return best;
-  }
-  function argMinInRange(arr, a, b) {
-    const lo = clamp(Math.floor(a), 0, arr.length-1);
-    const hi = clamp(Math.floor(b), 0, arr.length-1);
-    let best = lo, bestV = arr[lo];
-    for (let i=lo; i<=hi; i++) if (arr[i]<bestV) { bestV=arr[i]; best=i; }
-    return best;
-  }
-  function snapToLocalExtremum(series, idx, kind) {
-    const w = 8;
-    const lo = clamp(idx-w, 1, series.length-2);
-    const hi = clamp(idx+w, 1, series.length-2);
-    let best = lo, bestV = series[lo];
-    for (let i=lo; i<=hi; i++) {
-      if (kind==="max" && series[i]>bestV) { bestV=series[i]; best=i; }
-      if (kind==="min" && series[i]<bestV) { bestV=series[i]; best=i; }
-    }
-    return best;
-  }
-
-  function makeCycle(metaId, rng) {
-    t = Array.from({length:T}, (_,i)=>i);
-    const base=100, trendSlope=rand(0.10,0.22,rng);
-    let amp=rand(4,7,rng), width=rand(10,16,rng), dropAmp=rand(5,9,rng), dropWidth=rand(8,14,rng);
-    if (metaId==="sharp")  { dropAmp*=1.35; dropWidth*=0.85; amp*=1.05; }
-    if (metaId==="mild")   { dropAmp*=0.70; amp*=0.85; }
-    if (metaId==="long")   { dropWidth*=1.45; }
-    const peakCenter=Math.floor(rand(30,38,rng)), troughCenter=Math.floor(rand(48,58,rng));
-    gdp = t.map(i => {
-      const trend = base+trendSlope*i;
-      const bump  = amp*Math.exp(-0.5*Math.pow((i-peakCenter)/width,2));
-      const dip   = dropAmp*Math.exp(-0.5*Math.pow((i-troughCenter)/dropWidth,2));
-      return trend+bump-dip+rand(-0.20,0.20,rng);
-    });
-    truePeakIdx   = argMaxInRange(gdp, peakCenter-10,   peakCenter+10);
-    trueTroughIdx = argMinInRange(gdp, troughCenter-12, troughCenter+12);
-    if (trueTroughIdx <= truePeakIdx+5) trueTroughIdx = Math.min(T-8, truePeakIdx+12);
-    const trendApprox = t.map(i => base+trendSlope*i);
-    const gap = gdp.map((y,i)=>y-trendApprox[i]);
-    const lag=Math.floor(rand(4,7,rng)), uBase=rand(4.5,6.5,rng), uAmp=rand(0.45,0.80,rng);
-    unemp = t.map(i => clamp(uBase-uAmp*gap[Math.max(0,i-lag)]+rand(-0.10,0.10,rng), 3.0, 10.0));
-
-    placedPeakIdx = null; placedTroughIdx = null;
-    gdpCursor = null;
-    firstPeakIdx = null; firstTroughIdx = null; firstWasCorrect = false;
-    phase = 'placing'; mode = "PEAK";
-    updateModeUI(); hideFeedback(); drawAll(false);
-
-    const sNum = DISC_MODE ? ` (Scenario ${scenariosCompleted+1} of ${DISC_LIMIT})` : '';
-    setStatus(`Click on the GDP chart to place the Peak.${sNum}`);
-  }
-
-  // ── Drawing ───────────────────────────────────────────────────────────────
-  function setupCanvas(canvas) {
-    const ctx=canvas.getContext("2d"), dpr=window.devicePixelRatio||1;
-    const W=canvas.clientWidth*dpr, H=canvas.clientHeight*dpr;
-    if (canvas.width!==W||canvas.height!==H) { canvas.width=W; canvas.height=H; }
-    return {ctx,W,H,dpr};
-  }
-  function drawAxes(ctx,W,H,dpr,xLabel,yLabel) {
-    const pad={l:54*dpr,r:12*dpr,t:14*dpr,b:44*dpr};
-    const X0=pad.l,X1=W-pad.r,Y0=pad.t,Y1=H-pad.b;
-    ctx.strokeStyle="rgba(0,0,0,0.10)"; ctx.lineWidth=1*dpr;
-    for(let i=0;i<=5;i++){const x=X0+i*(X1-X0)/5;ctx.beginPath();ctx.moveTo(x,Y0);ctx.lineTo(x,Y1);ctx.stroke();}
-    for(let i=0;i<=4;i++){const y=Y0+i*(Y1-Y0)/4;ctx.beginPath();ctx.moveTo(X0,y);ctx.lineTo(X1,y);ctx.stroke();}
-    ctx.fillStyle="rgba(0,0,0,0.70)";
-    ctx.font=`${Math.round(12*dpr*_fs)}px system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial`;
-    ctx.textAlign="center"; ctx.textBaseline="top";
-    ctx.fillText(xLabel,(X0+X1)/2,Y1+14*dpr);
-    ctx.save();ctx.translate(X0-40*dpr,(Y0+Y1)/2);ctx.rotate(-Math.PI/2);
-    ctx.textAlign="center";ctx.textBaseline="top";ctx.fillText(yLabel,0,0);ctx.restore();
-    return {X0,X1,Y0,Y1};
-  }
-  function drawLine(ctx,X0,X1,Y0,Y1,xs,ys,yMin,yMax,stroke,dpr) {
-    const xTo=i=>X0+(i/(xs.length-1))*(X1-X0);
-    const yTo=v=>Y0+(yMax-v)/(yMax-yMin)*(Y1-Y0);
-    ctx.strokeStyle=stroke; ctx.lineWidth=3*dpr; ctx.beginPath();
-    for(let i=0;i<xs.length;i++){const x=xTo(i),y=yTo(ys[i]);i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);}
-    ctx.stroke();
-    return {xTo,yTo};
-  }
-  function drawMarker(ctx,x,y,color,dpr) {
-    ctx.fillStyle=color; ctx.beginPath(); ctx.arc(x,y,5*dpr,0,Math.PI*2); ctx.fill();
-  }
-  function drawVLine(ctx,x,Y0,Y1,dpr) {
-    ctx.strokeStyle="rgba(0,0,0,0.35)"; ctx.lineWidth=2*dpr;
-    ctx.setLineDash([4*dpr,6*dpr]); ctx.beginPath(); ctx.moveTo(x,Y0); ctx.lineTo(x,Y1); ctx.stroke();
-    ctx.setLineDash([]);
-  }
-  function shadeInterval(ctx,xL,xR,Y0,Y1,dpr) {
-    ctx.fillStyle="rgba(0,0,0,0.07)"; ctx.strokeStyle="rgba(0,0,0,0.10)"; ctx.lineWidth=1*dpr;
-    ctx.beginPath(); ctx.rect(xL,Y0,xR-xL,Y1-Y0); ctx.fill(); ctx.stroke();
-  }
-  function labelAtTop(ctx,x,Y0,text,dpr) {
-    ctx.fillStyle="rgba(0,0,0,0.70)";
-    ctx.font=`${Math.round(12*dpr*_fs)}px system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial`;
-    ctx.textAlign="center"; ctx.textBaseline="bottom"; ctx.fillText(text,x,Y0-2*dpr);
-  }
-  function labelAtXAxis(ctx,x,Y1,text,dpr) {
-    ctx.fillStyle="rgba(0,0,0,0.70)";
-    ctx.font=`${Math.round(12*dpr*_fs)}px system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial`;
-    ctx.textAlign="center"; ctx.textBaseline="top"; ctx.fillText(text,x,Y1+8*dpr);
-  }
-
-  function currentShowTrue() {
-    return (phase === 'first-submitted' && firstWasCorrect)
-        || phase === 'revising'
-        || phase === 'done';
-  }
-
-  function drawAll(showTrue) {
-    _fs = Math.max(0.75, Math.min(2.5,
-      parseFloat(getComputedStyle(document.documentElement).fontSize) / 16));
-    drawGDP(showTrue);
-    drawUnemp(showTrue);
-    updateGraphDesc();
-  }
-
-  function drawGDP(showTrue) {
-    // Recompute _fs so standalone calls (focus/blur/keydown) stay calibrated
-    _fs = Math.max(0.75, Math.min(2.5,
-      parseFloat(getComputedStyle(document.documentElement).fontSize) / 16));
-
-    const {ctx,W,H,dpr}=setupCanvas(els.gdpCanvas);
-    ctx.clearRect(0,0,W,H);
-    if (!gdp.length) return;
-
-    const {X0,X1,Y0,Y1}=drawAxes(ctx,W,H,dpr,"Time","Real GDP (index)");
-    const yMin=Math.min(...gdp)-1, yMax=Math.max(...gdp)+1;
-    const map=drawLine(ctx,X0,X1,Y0,Y1,t,gdp,yMin,yMax,"rgba(0,0,0,0.70)",dpr);
-    const xTo=map.xTo, yTo=map.yTo;
-
-    if (showTrue && truePeakIdx!=null && trueTroughIdx!=null) {
-      shadeInterval(ctx,xTo(truePeakIdx),xTo(trueTroughIdx),Y0,Y1,dpr);
-      labelAtTop(ctx,(xTo(truePeakIdx)+xTo(trueTroughIdx))/2,Y0,"Recession",dpr);
-      drawMarker(ctx,xTo(truePeakIdx),yTo(gdp[truePeakIdx]),"rgba(34,120,34,0.95)",dpr);
-      drawMarker(ctx,xTo(trueTroughIdx),yTo(gdp[trueTroughIdx]),"rgba(34,120,34,0.95)",dpr);
-      drawVLine(ctx,xTo(truePeakIdx),Y0,Y1,dpr);
-      drawVLine(ctx,xTo(trueTroughIdx),Y0,Y1,dpr);
-      labelAtXAxis(ctx,xTo(truePeakIdx),Y1,"Peak",dpr);
-      labelAtXAxis(ctx,xTo(trueTroughIdx),Y1,"Trough",dpr);
+    if (DISC_MODE) {
+      const crumb = document.querySelector('.crumb-link');
+      if (crumb) { crumb.textContent = '← Week 1'; crumb.href = WEEK_URL; }
+      // Disc mode runs a fixed set of questions: "Next question" is the only way forward.
+      els.newBtn.classList.add('hidden');
     }
 
-    if (placedPeakIdx!=null) {
-      const x=xTo(placedPeakIdx),y=yTo(gdp[placedPeakIdx]);
-      drawMarker(ctx,x,y,"rgba(31,119,180,0.90)",dpr);
-      if (!showTrue) labelAtXAxis(ctx,x,Y1,"Peak",dpr);
-    }
-    if (placedTroughIdx!=null) {
-      const x=xTo(placedTroughIdx),y=yTo(gdp[placedTroughIdx]);
-      drawMarker(ctx,x,y,"rgba(31,119,180,0.90)",dpr);
-      if (!showTrue) labelAtXAxis(ctx,x,Y1,"Trough",dpr);
+    function setStatus(msg) { els.status.textContent = msg; }
+    function escapeHtml(s) {
+      return String(s ?? "")
+        .replaceAll("&","&amp;").replaceAll("<","&lt;")
+        .replaceAll(">","&gt;").replaceAll('"',"&quot;");
     }
 
-    // Keyboard cursor — shown only when the canvas has keyboard focus
-    if (gdpCursor !== null && document.activeElement === els.gdpCanvas) {
-      const cx = xTo(gdpCursor), cy = yTo(gdp[gdpCursor]);
-      ctx.save();
-      ctx.strokeStyle = 'rgba(47,93,124,0.65)';
-      ctx.lineWidth = 1.5 * dpr;
-      ctx.setLineDash([3 * dpr, 4 * dpr]);
-      ctx.beginPath(); ctx.moveTo(cx, Y0); ctx.lineTo(cx, Y1); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.strokeStyle = 'rgba(47,93,124,1)';
-      ctx.lineWidth = 2 * dpr;
-      ctx.beginPath(); ctx.arc(cx, cy, 6 * dpr, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
-    }
-  }
-
-  function drawUnemp(showTrue) {
-    const {ctx,W,H,dpr}=setupCanvas(els.uCanvas);
-    ctx.clearRect(0,0,W,H);
-    if (!unemp.length) return;
-    const {X0,X1,Y0,Y1}=drawAxes(ctx,W,H,dpr,"Time","Unemployment (%)");
-    const map=drawLine(ctx,X0,X1,Y0,Y1,t,unemp,3.0,10.0,"rgba(230,159,0,0.95)",dpr);
-    const xTo=map.xTo;
-    if (showTrue && truePeakIdx!=null && trueTroughIdx!=null) {
-      shadeInterval(ctx,xTo(truePeakIdx),xTo(trueTroughIdx),Y0,Y1,dpr);
-      labelAtTop(ctx,(xTo(truePeakIdx)+xTo(trueTroughIdx))/2,Y0,"Recession",dpr);
-      drawVLine(ctx,xTo(truePeakIdx),Y0,Y1,dpr);
-      drawVLine(ctx,xTo(trueTroughIdx),Y0,Y1,dpr);
-    }
-  }
-
-  // ── UI helpers ────────────────────────────────────────────────────────────
-  function updateModeUI() {
-    els.modePeak.classList.toggle("primary",   mode==="PEAK");
-    els.modePeak.classList.toggle("subtle",    mode!=="PEAK");
-    els.modeTrough.classList.toggle("primary", mode==="TROUGH");
-    els.modeTrough.classList.toggle("subtle",  mode!=="TROUGH");
-    els.stepText.textContent = (mode==="PEAK") ? "Place Peak" : "Place Trough";
-    // WCAG 4.1.2 — keep aria-pressed in sync with visual state
-    els.modePeak.setAttribute('aria-pressed',   mode==="PEAK"   ? 'true' : 'false');
-    els.modeTrough.setAttribute('aria-pressed', mode==="TROUGH" ? 'true' : 'false');
-  }
-
-  function resetMarkers() {
-    placedPeakIdx=null; placedTroughIdx=null;
-    gdpCursor=null;
-    phase='placing'; mode="PEAK";
-    updateModeUI(); hideFeedback(); drawAll(false);
-    setStatus("Markers cleared. Place the Peak.");
-  }
-
-  // ── Finish banner ─────────────────────────────────────────────────────────
-  function showFinishBanner() {
-    if ($('discFinishBanner')) return;
-    discDone = true;
-
-    if (DISC_MODE && window.Session && Session.isActive()) {
-      Session.recordLabDone(LAB_ID, LAB_LABEL,
-        firstCorrectCount, finalCorrectCount, DISC_LIMIT);
+    const BC = window.BCYCLE;
+    if (!BC || typeof BC.buildQuestion !== 'function') {
+      setStatus("ERROR: data.js did not load."); return;
     }
 
-    const banner = document.createElement('div');
-    banner.id = 'discFinishBanner';
-    banner.style.cssText = `
-      margin-top:16px; padding:16px 20px; border-radius:16px;
-      background:rgba(27,127,75,0.08); border:1.5px solid rgba(27,127,75,0.35);
-      display:flex; align-items:center; justify-content:space-between;
-      flex-wrap:wrap; gap:12px;
-    `;
-    banner.innerHTML = `
-      <div>
-        <div style="font-weight:800;color:#155c38;font-size:0.875rem;">
-          ✓ Lab complete — Final score: ${finalCorrectCount} / ${DISC_LIMIT}</div>
-        <div style="font-size:0.75rem;color:#596878;margin-top:3px;">
-          First-attempt score: ${firstCorrectCount} / ${DISC_LIMIT} &nbsp;·&nbsp;
-          Return to Week 1 when your TA is ready.
+    // ── State ────────────────────────────────────────────────────────────────
+    let current        = null;
+    let queue          = [];
+    let queueIdx       = 0;   // questions completed so far
+    let phase          = 'idle'; // idle | unanswered | second-try | done
+    let firstAnswerIdx = null;
+    let firstCorrect   = false;
+    let sessionFirstScore = 0;
+    let sessionFinalScore = 0;
+    let typeBag        = [];
+
+    // Session.rngForLab() is no longer seeded (see session.js), so for the
+    // "same questions for every student in a section" guarantee the queue is
+    // seeded here from the session code the student typed in.
+    function discRng() {
+      let seed = '';
+      try { seed = (window.Session && Session.getSeed) ? Session.getSeed() : ''; } catch (e) {}
+      if (seed) return BC.seededRng(seed + '|' + LAB_ID);
+      return window.Session ? Session.rngForLab(LAB_ID) : Math.random;
+    }
+
+    function buildQueue() {
+      const rng = discRng();
+      // All four types at least once, plus one more, in a shuffled order.
+      const types = BC.shuffle(rng, [1, 2, 3, 4, 1 + Math.floor(rng() * 4)]);
+      queue = types.map(t => BC.buildQuestion(t, rng));
+      queueIdx = sessionFirstScore = sessionFinalScore = 0;
+    }
+
+    // Normal mode: a shuffle bag, so every type comes up once in each four.
+    function nextNormalType() {
+      if (!typeBag.length) typeBag = BC.shuffle(Math.random, [1, 2, 3, 4]);
+      return typeBag.pop();
+    }
+
+    // ── Score display ────────────────────────────────────────────────────────
+    function updateScoreDisplay() {
+      if (DISC_MODE) {
+        els.score.textContent = queueIdx === 0
+          ? `Question 1 of ${DISC_LIMIT}`
+          : `${queueIdx} of ${DISC_LIMIT} done  |  Score: ${sessionFinalScore} / ${queueIdx}`;
+      } else {
+        els.score.textContent = `${sessionFinalScore} correct out of ${queueIdx} attempted`;
+      }
+    }
+
+    // ── Finish banner ────────────────────────────────────────────────────────
+    function showFinishBanner() {
+      if ($('discFinishBanner')) return;
+
+      if (DISC_MODE && window.Session) {
+        try {
+          if (Session.isActive()) {
+            Session.recordLabDone(LAB_ID, LAB_LABEL,
+              sessionFirstScore, sessionFinalScore, DISC_LIMIT);
+          }
+        } catch (e) { console.warn('Session.recordLabDone failed:', e); }
+      }
+
+      const banner = document.createElement('div');
+      banner.id = 'discFinishBanner';
+      banner.setAttribute('role', 'status');
+      banner.style.cssText = `
+        margin-top:16px; padding:16px 20px; border-radius:16px;
+        background:rgba(21,92,56,0.08); border:1.5px solid rgba(21,92,56,0.35);
+        display:flex; align-items:center; justify-content:space-between;
+        flex-wrap:wrap; gap:12px;
+      `;
+      banner.innerHTML = `
+        <div>
+          <div style="font-weight:800;color:#155c38;font-size:0.875rem;">
+            ✓ Lab complete — Final score: ${sessionFinalScore} / ${DISC_LIMIT}</div>
+          <div style="font-size:0.75rem;color:#596878;margin-top:3px;">
+            First-attempt score: ${sessionFirstScore} / ${DISC_LIMIT} &nbsp;·&nbsp;
+            Return to Week 1 when your TA is ready.
+          </div>
         </div>
-      </div>
-      <a href="${WEEK_URL}"
-         style="padding:10px 20px;background:#155c38;color:#fff;border-radius:12px;
-                font-weight:800;font-size:0.8125rem;text-decoration:none;white-space:nowrap;">
-        ← Return to Week 1
-      </a>
-    `;
-    els.feedback.insertAdjacentElement('afterend', banner);
-    els.newBtn.disabled = els.checkBtn.disabled = true;
-    els.newBtn.style.opacity = els.checkBtn.style.opacity = '0.4';
-  }
+        <a href="${WEEK_URL}"
+           style="padding:10px 20px;background:#155c38;color:#fff;border-radius:12px;
+                  font-weight:800;font-size:0.8125rem;text-decoration:none;white-space:nowrap;">
+          ← Return to Week 1
+        </a>
+      `;
+      const scoreBox = els.score.closest('.box') || els.score.parentElement;
+      scoreBox.appendChild(banner);
+      els.newBtn.disabled = els.nextBtn.disabled = true;
+      els.nextBtn.classList.add('hidden');
+    }
 
-  // ── Check / Revise / Submit Final ─────────────────────────────────────────
-  function handleCheck() {
-    if (discDone) return;
+    // ── Render question ──────────────────────────────────────────────────────
+    // Each answer is a <button>: clicking it IS the answer (no Check step).
+    // Buttons, not radios, so arrow keys never submit by accident.
+    function renderQuestion(q) {
+      current        = q;
+      phase          = 'unanswered';
+      firstAnswerIdx = null;
+      firstCorrect   = false;
 
-    // ── First submission ──────────────────────────────────────────────────
-    if (phase === 'placing') {
-      if (placedPeakIdx==null || placedTroughIdx==null) {
-        showFeedback(`<span class="tagBad">Not yet</span> Place both a peak and a trough, then click Check.`);
+      els.qTitle.textContent = q.prompt;
+      els.qDesc.textContent  = q.hint;
+      els.uBlock.classList.toggle('hidden', !q.showU);
+
+      els.choices.innerHTML = q.choices.map((c, k) => `
+        <button type="button" class="choice" data-k="${k}">
+          <span class="choiceBody">
+            <span class="choiceText">${escapeHtml(c.text)}</span>
+            <span class="choiceFb hidden"></span>
+          </span>
+          <span class="choice-indicator" aria-hidden="true"></span>
+          <span class="sr-only choice-sr"></span>
+        </button>
+      `).join("");
+
+      els.feedback.style.display = "none";
+      els.feedback.innerHTML     = "";
+      els.whyBox.style.display   = "none";
+      els.whyBtn.setAttribute("aria-expanded", "false");
+      els.nextBtn.classList.add('hidden');
+
+      setStatus(`${DISC_MODE ? `Question ${queueIdx+1} of ${DISC_LIMIT}` : 'New question'} — click the answer you think is right.`);
+      updateScoreDisplay();
+      redraw();
+    }
+
+    function choiceBtn(k) { return els.choices.querySelector(`.choice[data-k="${k}"]`); }
+    function correctIdx() { return current.choices.findIndex(c => c.correct); }
+
+    // Mark an answer right (✓) or wrong (✗): border, symbol and screen-reader
+    // text, not color alone. A marked answer can't be clicked again.
+    function markChoice(k, kind, srText) {
+      const b = choiceBtn(k);
+      if (!b) return;
+      b.classList.add(kind === 'correct' ? 'is-correct' : 'is-wrong');
+      const ind = b.querySelector('.choice-indicator');
+      ind.className = 'choice-indicator ' + (kind === 'correct' ? 'correct' : 'incorrect');
+      ind.textContent = kind === 'correct' ? '✓' : '✗';
+      b.querySelector('.choice-sr').textContent = srText;
+      b.setAttribute('aria-disabled', 'true');
+    }
+
+    function showChoiceFeedback(k) {
+      const fb = choiceBtn(k)?.querySelector('.choiceFb');
+      if (!fb) return;
+      fb.textContent = current.choices[k].feedback;
+      fb.classList.remove('hidden');
+    }
+
+    // aria-disabled (not disabled) keeps the locked answers readable and keeps
+    // keyboard focus where it was.
+    function lockChoices() {
+      els.choices.querySelectorAll('.choice').forEach(b => b.setAttribute('aria-disabled', 'true'));
+    }
+
+    // ── Answer click ─────────────────────────────────────────────────────────
+    // First click = first attempt. If it is wrong, it is marked ✗ and the
+    // student gets one more click (the final answer).
+    function handleChoice(k) {
+      if (!current || phase === 'done') return;
+      const b = choiceBtn(k);
+      if (!b || b.getAttribute('aria-disabled') === 'true') return;
+      const isCorrect = current.choices[k].correct;
+
+      if (phase === 'unanswered') {
+        firstAnswerIdx = k;
+        firstCorrect   = isCorrect;
+        if (isCorrect) {
+          sessionFirstScore++;
+          finishQuestion(k, true);
+          return;
+        }
+        markChoice(k, 'wrong', ' (your first answer, not correct)');
+        phase = 'second-try';
+        els.feedback.style.display = "block";
+        if (DISC_MODE) {
+          // Hold the reasoning back until the TA has reviewed it.
+          els.feedback.innerHTML = `<span class="tagBad">Not quite ✗</span>
+            Your first answer has been recorded. After your TA reviews it,
+            click another answer for your final try.`;
+        } else {
+          showChoiceFeedback(k);
+          els.feedback.innerHTML = `<span class="tagBad">Not quite ✗</span>
+            ${escapeHtml(current.choices[k].feedback)}<br>
+            Click another answer for your final try.`;
+        }
+        setStatus("Not quite. Click another answer for your final try.");
         return;
       }
 
-      const okPeak   = Math.abs(placedPeakIdx   - truePeakIdx)   <= 2;
-      const okTrough = Math.abs(placedTroughIdx - trueTroughIdx) <= 2;
-      firstPeakIdx    = placedPeakIdx;
-      firstTroughIdx  = placedTroughIdx;
-      firstWasCorrect = okPeak && okTrough;
-      if (firstWasCorrect) firstCorrectCount++;
+      // phase === 'second-try'
+      finishQuestion(k, isCorrect);
+    }
 
-      drawAll(firstWasCorrect);
-      phase = 'first-submitted';
-
-      if (firstWasCorrect) {
-        showFeedback(`<span class="tagOK">Correct!</span>
-          <strong>Recession</strong> is the period from <strong>peak → trough</strong> in real GDP.
-          The shaded region shows the recession. Notice unemployment rises during the recession and often remains elevated after the trough.`);
-        if (DISC_MODE) {
-          recordScenario(true);
-          els.checkBtn.textContent = 'Next Scenario →';
-          setStatus(`Correct! (${scenariosCompleted} of ${DISC_LIMIT} done)`);
-        } else {
-          els.checkBtn.textContent = 'Next Scenario →';
-          setStatus("Correct. Click Next Scenario for a new one.");
-        }
-      } else {
-        showFeedback(DISC_MODE
-          ? `<span class="tagBad">Not quite</span> After your TA reviews the correct answer, click <strong>Revise</strong> to reposition your markers.`
-          : `<span class="tagBad">Not quite</span> Click <strong>Revise</strong> to reposition your markers.`);
-        els.checkBtn.textContent = 'Revise';
-        setStatus(DISC_MODE
-          ? "After TA review, click Revise to reposition your markers."
-          : "Click Revise to try again.");
-      }
-
-    // ── Open revision — reveal the correct answer ─────────────────────────
-    } else if (phase === 'first-submitted' && els.checkBtn.textContent === 'Revise') {
-      phase = 'revising';
-      placedPeakIdx = null; placedTroughIdx = null;
-      gdpCursor = null;
-      mode = "PEAK"; updateModeUI();
-      drawAll(true);
-      showFeedback(`<em>The correct peak and trough are marked in green. Re-place your markers, then click <strong>Submit Final</strong>.</em>`);
-      els.checkBtn.textContent = 'Submit Final';
-      setStatus("Correct markers shown. Re-place yours, then click Submit Final.");
-
-    // ── Final submission ──────────────────────────────────────────────────
-    } else if (phase === 'revising') {
-      if (placedPeakIdx==null || placedTroughIdx==null) {
-        setStatus("Place both markers before submitting."); return;
-      }
-      const okPeak   = Math.abs(placedPeakIdx   - truePeakIdx)   <= 2;
-      const okTrough = Math.abs(placedTroughIdx - trueTroughIdx) <= 2;
-      const finalCorrect = okPeak && okTrough;
-      recordScenario(finalCorrect);
-      drawAll(true);
+    function finishQuestion(finalIdx, finalCorrect) {
       phase = 'done';
+      const cIdx = correctIdx();
+      const secondTry = finalIdx !== firstAnswerIdx;
+      if (!finalCorrect) markChoice(finalIdx, 'wrong', ' (your answer, not correct)');
+      markChoice(cIdx, 'correct', finalCorrect ? ' (your answer, correct)' : ' (correct answer)');
+      lockChoices();
+      current.choices.forEach((_, k) => showChoiceFeedback(k));
 
-      showFeedback(finalCorrect
-        ? `<span class="tagOK">Correct after revision</span>
-           <strong>Recession:</strong> peak → trough in real GDP.
-           Unemployment typically peaks <em>after</em> the trough — a lag.`
-        : `<span class="tagBad">Still incorrect</span>
-           The correct markers are shown in green.`);
+      const correctText = current.choices[cIdx].text;
+      const finalText   = current.choices[finalIdx].text;
+      const tag = finalCorrect
+        ? `<span class="tagOK">${secondTry ? 'Correct on second try ✓' : 'Correct ✓'}</span>`
+        : `<span class="tagBad">Not correct ✗</span>You chose: ${escapeHtml(finalText)}<br>`;
+      els.feedback.style.display = "block";
+      els.feedback.innerHTML = `${tag}
+        <strong>Answer:</strong> ${escapeHtml(correctText)}<br>
+        <strong>Explanation:</strong> ${escapeHtml(current.explain)}`;
 
-      if (DISC_MODE) {
-        if (scenariosCompleted < DISC_LIMIT) {
-          els.checkBtn.textContent = 'Next Scenario →';
-          setStatus(`${scenariosCompleted} of ${DISC_LIMIT} done.`);
-        } else {
-          showFinishBanner();
-        }
-      } else {
-        els.checkBtn.textContent = 'Next Scenario →';
-        setStatus("Click Next Scenario for a new one.");
+      recordQuestion(finalIdx, finalCorrect);
+
+      if (DISC_MODE && queueIdx >= DISC_LIMIT) {
+        setStatus("All done. Your results are recorded.");
+        return;
+      }
+      els.nextBtn.classList.remove('hidden');
+      els.nextBtn.focus();
+      setStatus(finalCorrect
+        ? "Correct. Read the feedback, then click Next question."
+        : "Not correct. Read the feedback, then click Next question.");
+    }
+
+    // ── Record question ──────────────────────────────────────────────────────
+    function recordQuestion(finalIdx, finalCorrect) {
+      if (finalCorrect) sessionFinalScore++;
+      queueIdx++;
+      updateScoreDisplay();
+
+      if (DISC_MODE && window.Session) {
+        try {
+          if (Session.isActive()) {
+            Session.recordQuestion(
+              LAB_ID, queueIdx - 1,
+              current.prompt,
+              current.choices[firstAnswerIdx].text, firstCorrect,
+              current.choices[finalIdx].text,       finalCorrect
+            );
+          }
+        } catch (e) { console.warn('Session.recordQuestion failed:', e); }
       }
 
-    // ── Next Scenario → ───────────────────────────────────────────────────
-    } else if (els.checkBtn.textContent === 'Next Scenario →') {
-      if (DISC_MODE && discDone) { showFinishBanner(); return; }
-      loadNextScenario();
-    }
-  }
-
-  function recordScenario(finalCorrect) {
-    if (finalCorrect) finalCorrectCount++;
-    scenariosCompleted++;
-
-    if (DISC_MODE && window.Session && Session.isActive()) {
-      Session.recordQuestion(
-        LAB_ID,
-        scenariosCompleted - 1,
-        curMeta.title,
-        `Peak: t=${firstPeakIdx}, Trough: t=${firstTroughIdx}`,
-        firstWasCorrect,
-        `Peak: t=${placedPeakIdx ?? firstPeakIdx}, Trough: t=${placedTroughIdx ?? firstTroughIdx}`,
-        finalCorrect
-      );
+      if (DISC_MODE && queueIdx >= DISC_LIMIT) showFinishBanner();
     }
 
-    if (DISC_MODE && scenariosCompleted >= DISC_LIMIT) showFinishBanner();
-  }
-
-  function loadNextScenario() {
-    if (DISC_MODE) {
-      if (discDone || scenariosCompleted >= DISC_LIMIT) { showFinishBanner(); return; }
-      curMeta = discQueue[scenariosCompleted % discQueue.length];
-    } else {
-      curMeta = DATA.scenarios[Math.floor(Math.random()*DATA.scenarios.length)];
+    // ── New question ─────────────────────────────────────────────────────────
+    function newQuestion() {
+      if (DISC_MODE) {
+        if (queueIdx >= DISC_LIMIT) { showFinishBanner(); return; }
+        if (!queue.length) return;
+        renderQuestion(queue[queueIdx]);
+      } else {
+        renderQuestion(BC.buildQuestion(nextNormalType(), Math.random));
+      }
     }
-    els.scTitle.textContent = curMeta.title;
-    els.scDesc.textContent  = curMeta.desc;
-    els.checkBtn.textContent = 'Check';
-    makeCycle(curMeta.id, DISC_MODE ? scenarioRng(scenariosCompleted) : null);
-  }
 
-  // ── Marker placement ──────────────────────────────────────────────────────
-  function placeMarker(i) {
-    if (mode==="PEAK") {
-      placedPeakIdx = snapToLocalExtremum(gdp, i, "max");
-      setStatus("Peak placed. Now place the Trough.");
-      mode="TROUGH"; updateModeUI();
-    } else {
-      placedTroughIdx = snapToLocalExtremum(gdp, i, "min");
-      setStatus("Trough placed. Click Check.");
+    // ════════════════════════════════════════════════════════════════════════
+    // Canvas drawing (CLAUDE.md conventions: HiDPI, _fs font scale, clipping)
+    // ════════════════════════════════════════════════════════════════════════
+    const COL = {
+      ink: '#1f2937', ink2: '#374151', muted: '#596878',
+      actual: '#2f5d7c', trend: '#596878', unemp: '#8c4800', guide: '#8c7f72' /* 3.5:1 on white */
+    };
+    let _fs = 1;
+
+    function setupCanvas(canvas, wrap) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = wrap.getBoundingClientRect();
+      const W = Math.round(rect.width * dpr);
+      const H = Math.round(rect.height * dpr);
+      if (!W || !H) return null;
+      if (canvas.width !== W || canvas.height !== H) {
+        canvas.width = W; canvas.height = H;
+      }
+      return { ctx: canvas.getContext('2d'), dpr, W, H };
     }
-    drawAll(phase === 'revising');
-  }
 
-  function handleGDPClick(ev) {
-    if (phase !== 'placing' && phase !== 'revising') return;
-    if (discDone) return;
-
-    const rect  = els.gdpCanvas.getBoundingClientRect();
-    const padL  = 54;
-    const padR  = 12;
-    const plotW = rect.width - padL - padR;
-    const clickX = ev.clientX - rect.left - padL;
-    const frac  = Math.max(0, Math.min(1, clickX / plotW));
-    const rawIdx = Math.round(frac * (T-1));
-    const i = clamp(rawIdx, 0, T-1);
-
-    gdpCursor = i;
-    placeMarker(i);
-  }
-
-  // ── Button wiring ─────────────────────────────────────────────────────────
-  els.newBtn.addEventListener("click",    loadNextScenario);
-  els.modePeak.addEventListener("click",  () => {
-    if (phase==='placing'||phase==='revising') { mode="PEAK";   updateModeUI(); setStatus("Click on GDP to place Peak."); }
-  });
-  els.modeTrough.addEventListener("click",() => {
-    if (phase==='placing'||phase==='revising') { mode="TROUGH"; updateModeUI(); setStatus("Click on GDP to place Trough."); }
-  });
-  els.resetBtn.addEventListener("click",  resetMarkers);
-  els.checkBtn.addEventListener("click",  handleCheck);
-  els.gdpCanvas.addEventListener("click", handleGDPClick);
-
-  // ── Keyboard navigation for GDP canvas (WCAG 2.1.1) ──────────────────────
-  els.gdpCanvas.addEventListener('keydown', (e) => {
-    if (phase !== 'placing' && phase !== 'revising') return;
-    if (discDone) return;
-    if (gdpCursor === null) gdpCursor = Math.floor(T / 2);
-
-    if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      gdpCursor = Math.max(0, gdpCursor - 1);
-      drawGDP(currentShowTrue());
-      updateGraphDesc();
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      gdpCursor = Math.min(T - 1, gdpCursor + 1);
-      drawGDP(currentShowTrue());
-      updateGraphDesc();
-    } else if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      placeMarker(gdpCursor);
+    // Padding grows with the font scale so axis titles and point letters fit.
+    // Left/right are identical on both panels, so the time axes line up.
+    function pads(dpr) {
+      return { l: (16 + 16 * _fs) * dpr, r: 16 * dpr,
+               t: (10 + 16 * _fs) * dpr, b: (12 + 18 * _fs) * dpr };
     }
-  });
+    function makeCoords(W, H, dpr, G, yMin, yMax) {
+      const p = pads(dpr);
+      const PW = W - p.l - p.r, PH = H - p.t - p.b;
+      return {
+        xC: x => p.l + (x - G.xMin) / (G.xMax - G.xMin) * PW,
+        yC: y => H - p.b - (y - yMin) / (yMax - yMin) * PH,
+        p, PW, PH
+      };
+    }
+    const font = (wt, px, dpr) => `${wt} ${Math.round(px * dpr * _fs)}px "Inter",sans-serif`;
 
-  // Redraw cursor indicator when the canvas gains/loses focus
-  els.gdpCanvas.addEventListener('focus', () => drawGDP(currentShowTrue()));
-  els.gdpCanvas.addEventListener('blur',  () => drawGDP(currentShowTrue()));
+    function drawAxes(ctx, C, W, H, dpr, yLabel, yLabelShort) {
+      const { p } = C;
+      const x0 = p.l, y0 = H - p.b, x1 = W - p.r, yTop = p.t;
+      ctx.strokeStyle = COL.ink2; ctx.lineWidth = 1.5 * dpr; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(x0, yTop); ctx.lineTo(x0, y0); ctx.lineTo(x1, y0); ctx.stroke();
+      // Arrowheads
+      const a = 6 * dpr;
+      ctx.fillStyle = COL.ink2;
+      ctx.beginPath(); ctx.moveTo(x0, yTop - a); ctx.lineTo(x0 - a * 0.6, yTop + a * 0.4); ctx.lineTo(x0 + a * 0.6, yTop + a * 0.4); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x1 + a * 0.2, y0); ctx.lineTo(x1 - a, y0 - a * 0.6); ctx.lineTo(x1 - a, y0 + a * 0.6); ctx.fill();
 
-  // ── Init ──────────────────────────────────────────────────────────────────
-  function startDiscMode() {
-    const pool = DATA.scenarios.slice();
-    const rng  = Session.rngForLab(LAB_ID);
-    for (let i=pool.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
-    discQueue = pool.slice(0, DISC_LIMIT);
-    curMeta   = discQueue[0];
-    els.scTitle.textContent = curMeta.title;
-    els.scDesc.textContent  = curMeta.desc;
-    makeCycle(curMeta.id, scenarioRng(0));
-  }
+      ctx.fillStyle = COL.ink2;
+      ctx.font = font(700, 12, dpr);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText('Time', (x0 + x1) / 2, y0 + 6 * dpr);
 
-  if (DISC_MODE) {
-    els.scTitle.textContent = 'Waiting for session…';
-    els.scDesc.textContent  = 'Enter your name and session code to begin.';
-    if (window.DiscussionModal) {
-      DiscussionModal.init({
-        weekLabel: 'Week 1 — Introduction',
-        onReady: startDiscMode
+      let label = yLabel;
+      if (yLabelShort && ctx.measureText(label).width > C.PH * 0.95) label = yLabelShort;
+      ctx.save();
+      ctx.translate(x0 - 8 * dpr, (yTop + y0) / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText(label, 0, 0);
+      ctx.restore();
+    }
+
+    function clipPlot(ctx, C, W, H) {
+      const { p } = C;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(p.l, p.t, W - p.l - p.r, H - p.t - p.b);
+      ctx.clip();
+    }
+
+    function drawGuides(ctx, C, W, H, dpr, G, withLetters) {
+      ctx.save();
+      ctx.strokeStyle = COL.guide; ctx.lineWidth = 1 * dpr; ctx.setLineDash([3 * dpr, 4 * dpr]);
+      G.points.forEach(pt => {
+        const x = C.xC(pt.x);
+        ctx.beginPath(); ctx.moveTo(x, C.p.t); ctx.lineTo(x, H - C.p.b); ctx.stroke();
       });
-    } else {
-      if (window.Session && Session.isActive()) startDiscMode();
+      ctx.restore();
+      if (withLetters) {
+        ctx.fillStyle = COL.ink; ctx.font = font(700, 12, dpr);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        G.points.forEach(pt => ctx.fillText(pt.label, C.xC(pt.x), C.p.t - 2 * dpr));
+      }
     }
-  } else {
-    curMeta = DATA.scenarios[0];
-    els.scTitle.textContent = curMeta.title;
-    els.scDesc.textContent  = curMeta.desc;
-    makeCycle(curMeta.id, null);
+
+    function drawDot(ctx, x, y, dpr) {
+      ctx.beginPath(); ctx.arc(x, y, 5 * dpr, 0, Math.PI * 2);
+      ctx.fillStyle = COL.ink; ctx.fill();
+      ctx.lineWidth = 2 * dpr; ctx.strokeStyle = '#fff'; ctx.stroke();
+    }
+
+    // Letter with a white halo so it stays legible over lines.
+    function haloText(ctx, text, x, y, dpr) {
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 4 * dpr; ctx.strokeStyle = '#fff'; ctx.strokeText(text, x, y);
+      ctx.fillStyle = COL.ink; ctx.fillText(text, x, y);
+    }
+
+    function drawOutput() {
+      const S = setupCanvas(els.outCanvas, els.outWrap);
+      if (!S || !current) return;
+      const { ctx, dpr, W, H } = S, G = current.graph, M = G.model;
+      // Leave room below the lowest trough for its letter at any font scale.
+      const PH0 = H - pads(dpr).t - pads(dpr).b;
+      const room = Math.min(0.4, (20 * dpr * _fs) / PH0) * (G.yMax - G.yMin);
+      const C = makeCoords(W, H, dpr, G, G.yMin - room, G.yMax);
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+
+      if (current.showU) drawGuides(ctx, C, W, H, dpr, G, false);
+      drawAxes(ctx, C, W, H, dpr, 'Output');
+
+      clipPlot(ctx, C, W, H);
+      // Trend (dashed)
+      ctx.strokeStyle = COL.trend; ctx.lineWidth = 2 * dpr; ctx.setLineDash([8 * dpr, 6 * dpr]);
+      ctx.beginPath(); ctx.moveTo(C.xC(G.xMin), C.yC(M.trend(G.xMin))); ctx.lineTo(C.xC(G.xMax), C.yC(M.trend(G.xMax))); ctx.stroke();
+      // Actual output (solid)
+      ctx.setLineDash([]); ctx.strokeStyle = COL.actual; ctx.lineWidth = 3 * dpr; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let i = 0; i <= 400; i++) {
+        const x = G.xMin + (G.xMax - G.xMin) * i / 400;
+        const X = C.xC(x), Y = C.yC(M.actual(x));
+        if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // "Trend" label: try spots along the trend line near either end, on
+      // either side of it, and keep the one with the most clearance from the
+      // output curve and the labeled points.
+      ctx.font = font(600, 11, dpr);
+      const tw = ctx.measureText('Trend').width, th = 13 * dpr * _fs, gapPx = 5 * dpr;
+      let best = null;
+      const spots = [];
+      for (let x = G.xMin + 0.1; x <= G.xMin + 2.5; x += 0.1) spots.push({ x, align: 'left' });
+      for (let x = G.xMax - 0.1; x >= G.xMax - 2.5; x -= 0.1) spots.push({ x, align: 'right' });
+      spots.forEach(s => [true, false].forEach(above => {
+        const X = C.xC(s.x);
+        const x0 = s.align === 'left' ? X : X - tw, x1 = x0 + tw;
+        const toX = px => G.xMin + (px - C.p.l) / C.PW * (G.xMax - G.xMin);
+        // The trend slopes, so clear it at both ends of the word.
+        const ya = C.yC(M.trend(toX(x0))), yb = C.yC(M.trend(toX(x1)));
+        const yTop = above ? Math.min(ya, yb) - gapPx - th : Math.max(ya, yb) + gapPx, yBot = yTop + th;
+        if (yTop < C.p.t || yBot > H - C.p.b) return;
+        let clear = Infinity;
+        for (let k = 0; k <= 10; k++) {       // distance from the curve over the label's width
+          const xs = x0 + (x1 - x0) * k / 10;
+          const yc = C.yC(M.actual(G.xMin + (xs - C.p.l) / C.PW * (G.xMax - G.xMin)));
+          clear = Math.min(clear, yc < yTop ? yTop - yc : yc > yBot ? yc - yBot : 0);
+        }
+        G.points.forEach(pt => {              // and from the dots and their letters
+          const px = C.xC(pt.x), py = C.yC(pt.y);
+          const dx = Math.max(x0 - px, 0, px - x1), dy = Math.max(yTop - py, 0, py - yBot);
+          clear = Math.min(clear, Math.hypot(dx, dy) - 14 * dpr * _fs);
+        });
+        const score = Math.min(clear, 24 * dpr) - Math.abs(s.x - (s.align === 'left' ? G.xMin : G.xMax)) * dpr;
+        if (!best || score > best.score) best = { score, X, yTop, align: s.align, x0 };
+      }));
+      if (best) {
+        ctx.fillStyle = COL.trend; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillText('Trend', best.x0, best.yTop);
+      }
+
+      // Points A–E
+      ctx.font = font(700, 13, dpr);
+      G.points.forEach(pt => {
+        const X = C.xC(pt.x), Y = C.yC(pt.y);
+        drawDot(ctx, X, Y, dpr);
+        const off = 9 * dpr;
+        if (pt.kind === 'peak')        { ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; haloText(ctx, pt.label, X, Y - off, dpr); }
+        else if (pt.kind === 'trough') { ctx.textAlign = 'center'; ctx.textBaseline = 'top';    haloText(ctx, pt.label, X, Y + off, dpr); }
+        else if (pt.dir === 'falling') { ctx.textAlign = 'left';   ctx.textBaseline = 'bottom'; haloText(ctx, pt.label, X + off * 0.8, Y - off * 0.6, dpr); }
+        else                           { ctx.textAlign = 'left';   ctx.textBaseline = 'top';    haloText(ctx, pt.label, X + off * 0.8, Y + off * 0.6, dpr); }
+      });
+    }
+
+    function drawUnemployment() {
+      if (!current || !current.showU) return;
+      const S = setupCanvas(els.uCanvas, els.uWrap);
+      if (!S) return;
+      const { ctx, dpr, W, H } = S, G = current.graph, Ud = G.u;
+      const C = makeCoords(W, H, dpr, G, Ud.min, Ud.max);
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+
+      drawGuides(ctx, C, W, H, dpr, G, true);
+      drawAxes(ctx, C, W, H, dpr, 'Unemployment rate', 'Unemployment');
+
+      clipPlot(ctx, C, W, H);
+      ctx.strokeStyle = COL.unemp; ctx.lineWidth = 3 * dpr; ctx.setLineDash([]); ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let i = 0; i < Ud.xs.length; i++) {
+        const X = C.xC(Ud.xs[i]), Y = C.yC(Ud.ys[i]);
+        if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      G.points.forEach(pt => drawDot(ctx, C.xC(pt.x), C.yC(Ud.at(pt.x)), dpr));
+    }
+
+    // ── Text alternatives (WCAG 1.1.1) ──────────────────────────────────────
+    function article(kind) { return kind === 'peak' ? 'the peak' : 'the trough'; }
+
+    function updateGraphDesc() {
+      if (!current) {
+        els.outDesc.textContent = 'Output graph not yet loaded.';
+        els.uDesc.textContent = '';
+        return;
+      }
+      const G = current.graph, M = G.model;
+      const startDir = M.dActual(G.xMin) > 0 ? 'rising' : 'falling';
+      const endDir   = M.dActual(G.xMax) > 0 ? 'rising' : 'falling';
+      const parts = G.points.map((pt, i) => {
+        const L = pt.label, side = pt.above ? 'above' : 'below';
+        if (pt.kind === 'peak')
+          return `Point ${L} is a peak: output rises up to ${L} and falls after it. Output is ${side} its trend at ${L}.`;
+        if (pt.kind === 'trough')
+          return `Point ${L} is a trough: output falls up to ${L} and rises after it. Output is ${side} its trend at ${L}.`;
+        const prev = G.points[i - 1], next = G.points[i + 1];
+        return `Point ${L} is not a turning point: output is ${pt.dir} at ${L}, between ${article(prev.kind)} at ${prev.label} and ${article(next.kind)} at ${next.label}. Output is ${side} its trend at ${L}.`;
+      });
+      els.outDesc.textContent =
+        'Output graph. Time runs left to right; neither axis has numbers. ' +
+        'The dashed line is the trend, which rises steadily. The solid line is actual output, which rises and falls around the trend. ' +
+        `Five points are labeled A to E in time order. Before A, output is ${startDir}. ` +
+        parts.join(' ') + ` After E, output is ${endDir}.`;
+
+      if (!current.showU) {
+        els.uDesc.textContent = 'No unemployment rate graph is shown for this question.';
+        return;
+      }
+      // Unemployment: direction on each stretch between labeled points, merged into runs.
+      const bounds = [{ x: G.xMin, name: 'the start' }]
+        .concat(G.points.map(pt => ({ x: pt.x, name: pt.label })))
+        .concat([{ x: G.xMax, name: 'the end' }]);
+      const runs = [];
+      for (let i = 0; i < bounds.length - 1; i++) {
+        const mid = (bounds[i].x + bounds[i + 1].x) / 2;
+        const dir = M.dActual(mid) < 0 ? 'rises' : 'falls';
+        const last = runs[runs.length - 1];
+        if (last && last.dir === dir) last.to = bounds[i + 1].name;
+        else runs.push({ dir, from: bounds[i].name, to: bounds[i + 1].name });
+      }
+      els.uDesc.textContent =
+        'Unemployment rate graph, directly below the output graph on the same time axis, with points A to E marked by vertical guide lines. ' +
+        'The unemployment rate turns at the same times output does: it rises while output falls and falls while output rises. ' +
+        'It ' + runs.map(r => `${r.dir} from ${r.from} to ${r.to}`).join(', then ') + '.';
+    }
+
+    function redraw() {
+      _fs = Math.max(0.75, Math.min(2.5,
+        parseFloat(getComputedStyle(document.documentElement).fontSize) / 16));
+      drawOutput();
+      drawUnemployment();
+      updateGraphDesc();
+    }
+
+    let _resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(_resizeTimer);
+      _resizeTimer = setTimeout(redraw, 80);
+    });
+
+    // ── Wire up ──────────────────────────────────────────────────────────────
+    els.newBtn.addEventListener("click",   newQuestion);
+    els.nextBtn.addEventListener("click", () => {
+      newQuestion();
+      // The Next button hides; put keyboard focus on the new question instead.
+      if (!$('discFinishBanner')) els.qTitle.focus();
+    });
+    els.choices.addEventListener("click", (e) => {
+      const b = e.target.closest('.choice');
+      if (b) handleChoice(Number(b.dataset.k));
+    });
+    els.whyBtn.addEventListener("click", () => {
+      const isVisible = els.whyBox.style.display === "block";
+      els.whyBox.style.display = isVisible ? "none" : "block";
+      els.whyBtn.setAttribute("aria-expanded", String(!isVisible));
+    });
+
+    updateScoreDisplay();
+
+    if (DISC_MODE) {
+      els.qTitle.textContent = 'Waiting for session…';
+      els.qDesc.textContent  = 'Enter your name and session code to begin.';
+      els.choices.innerHTML  = '';
+      if (window.DiscussionModal) {
+        DiscussionModal.init({
+          weekLabel: 'Week 1 — Introduction',
+          onReady: function () { buildQueue(); newQuestion(); }
+        });
+      } else if (window.Session && Session.isActive()) {
+        buildQueue(); newQuestion();
+      }
+    } else {
+      newQuestion();
+    }
+  } // end startApp
+
+  // ── Load session.js if needed, then start ───────────────────────────────
+  function domReady(fn) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', fn, { once: true });
+    } else {
+      fn();
+    }
   }
-}
+
+  if (DISC_MODE && !window.Session) {
+    const scr = document.createElement('script');
+    scr.src = '/assets/session.js';
+    scr.onload = () => domReady(startApp);
+    scr.onerror = () => { console.warn('session.js failed to load'); domReady(startApp); };
+    document.head.appendChild(scr);
+  } else {
+    domReady(startApp);
+  }
+})();
