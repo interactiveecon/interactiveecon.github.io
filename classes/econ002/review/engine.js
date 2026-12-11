@@ -529,30 +529,60 @@ function drawGraph(q){
     svgEl('path', { d:`M${L} ${T - 10}V${H - B}H${L + s.pw + 8}`, fill:'none', stroke:ink, 'stroke-width':2.5 }),
     svgEl('text', { x:4, y:20, fill:ink }, plain(g.y.label)),
     svgEl('text', { x:L + s.pw / 2, y:H - 14, fill:ink, 'text-anchor':'middle' }, plain(g.x.label)));
-  g.curves.forEach(c => svg.append(svgEl('polyline', {
+  const paths = graphPaths(g);
+  paths.forEach(c => svg.append(svgEl('polyline', {
     points:c.points.map(p => `${s.x(p[0])},${s.y(p[1])}`).join(' '), fill:'none', stroke:line,
-    'stroke-width':3.5, 'stroke-linecap':'round', 'stroke-dasharray':c.style === 'dashed' ? '9 8' : 'none' })));
-  g.curves.forEach(c => svg.append(svgEl('text', { ...labelSpot(c, s), fill:line }, plain(c.label))));
+    'stroke-width':3.5, 'stroke-linecap':'round', 'stroke-linejoin':'round',
+    'stroke-dasharray':c.style === 'dashed' ? '9 8' : 'none' })));
+  paths.filter(c => plain(c.label).trim())
+    .forEach(c => svg.append(svgEl('text', { ...labelSpot(c, s), fill:line }, plain(c.label))));
   q.targets.forEach(t => svg.append(
     svgEl('circle', { cx:s.x(t.at[0]), cy:s.y(t.at[1]), r:15, fill:'#8c4800', stroke:'#fff', 'stroke-width':2 }),
     svgEl('text', { class:'pt-letter', x:s.x(t.at[0]), y:s.y(t.at[1]) + 6, fill:'#fff', 'text-anchor':'middle' }, t.id)));
   return { svg, percent:p => [s.x(p[0]) / W * 100, s.y(p[1]) / H * 100] };
 }
 
+/* A path that bends is written as several curves in a row, each with the same
+   label and style, each starting where the one before it ends. They are drawn
+   and described as one curve. */
+function graphPaths(g){
+  const same = (p, q) => p[0] === q[0] && p[1] === q[1];
+  const paths = [];
+  g.curves.forEach(c => {
+    const last = paths[paths.length - 1];
+    if(last && last.label === c.label && (last.style === 'dashed') === (c.style === 'dashed')
+       && same(last.points[last.points.length - 1], c.points[0]))
+      last.points.push(...c.points.slice(1));
+    else paths.push({ label:c.label, style:c.style, points:c.points.slice() });
+  });
+  return paths;
+}
+
 /* Words that let a student who can't see the graph answer the question. */
 function describeGraph(q){
   const g = q.graph, r = v => Math.round(v * 10) / 10, at = p => `(${r(p[0])}, ${r(p[1])})`;
-  const name = c => plain(c.label);
+  const name = c => plain(c.label).trim();
   const out = [`Graph. Horizontal axis: ${plain(g.x.label)}, from 0 to ${g.x.max}. Vertical axis: ${plain(g.y.label)}, from 0 to ${g.y.max}.`];
-  g.curves.forEach(c => {
+  const paths = graphPaths(g);
+  const leg = (a, b) => a[0] === b[0]
+    ? (b[1] > a[1] ? 'goes straight up' : 'goes straight down')
+    : b[1] === a[1] ? 'stays flat' : b[1] > a[1] ? 'rises' : 'falls';
+  paths.forEach(c => {
     const a = c.points[0], b = c.points[c.points.length - 1];
-    out.push(`Curve ${name(c)}, ${c.style === 'dashed' ? 'dashed' : 'solid'}: ` + (isVertical(c)
+    const head = `${name(c) ? `Curve ${name(c)}` : 'An unlabeled curve'}, ${c.style === 'dashed' ? 'dashed' : 'solid'}: `;
+    if(c.points.length > 2){
+      out.push(head + c.points.slice(1).map((p, i) =>
+        i ? `${leg(c.points[i], p)} to ${at(p)}` : `${leg(a, p)} from ${at(a)} to ${at(p)}`).join(', ') + '.');
+      return;
+    }
+    out.push(head + (isVertical(c)
       ? `a vertical line at ${r(a[0])}, from ${at(a)} to ${at(b)}.`
       : `${b[1] === a[1] ? 'a flat line' : (b[1] - a[1]) * (b[0] - a[0]) < 0 ? 'slopes down' : 'slopes up'}, from ${at(a)} to ${at(b)}.`));
   });
-  g.curves.forEach((c, i) => g.curves.slice(i + 1).forEach(d => {
+  const called = c => name(c) || 'an unlabeled curve';
+  paths.forEach((c, i) => paths.slice(i + 1).forEach(d => {
     const p = crossing(c, d);
-    if(p) out.push(`${name(c)} and ${name(d)} cross at ${at(p)}.`);
+    if(p){ const t = `${called(c)} and ${called(d)} cross at ${at(p)}.`; out.push(t[0].toUpperCase() + t.slice(1)); }
   }));
   out.push('Points: ' + q.targets.map(t => `${t.id} at ${at(t.at)}`).join('; ') + '.');
   return out.join(' ');
