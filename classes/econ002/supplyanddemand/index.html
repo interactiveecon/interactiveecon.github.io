@@ -3,17 +3,34 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Supply & Demand: Along vs Shift — ECON 002</title>
+  <title>Movement Along vs. Shift: Supply and Demand — ECON 002</title>
 
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/style.css">
 
-  <!-- Keep MathJax for header (optional). We will NOT rely on it for feedback text. -->
-  <script>
-    window.MathJax = { tex: { inlineMath: [['\\(', '\\)'], ['$', '$']] }, svg: { fontCache: 'global' } };
-  </script>
-  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
-
   <style>
+    /* ── Design tokens (CLAUDE.md; overrides the lighter values in style.css) ── */
+    :root{
+      --font-sans:"Inter",ui-sans-serif,system-ui,-apple-system,sans-serif;
+      --font-serif:"Source Serif 4",ui-serif,Georgia,serif;
+      --paper:#f6f2ea;
+      --panel:#ffffff;
+      --ink:#1f2937;
+      --ink-2:#374151;
+      --muted:#596878;
+      --line:#e7dfd2;
+      --line-2:#d9cfbf;
+      --accent:#2f5d7c;
+      --good:#155c38;
+      --bad:#b42318;
+      --amber:#8c4800;
+      --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+      --shadow:0 1px 2px rgba(17,24,39,.06),
+               0 10px 24px rgba(17,24,39,.06);
+    }
+
     /* ── Skip link (WCAG 2.4.1) ─────────────────────────────── */
     .skip-link{position:absolute;top:-100%;left:0;padding:8px 16px;
       background:var(--accent);color:#fff;font-weight:700;
@@ -35,169 +52,205 @@
         animation-duration:.01ms!important;
         transition-duration:.01ms!important;}}
 
-    .stack{ display:grid; gap:14px; margin-top:18px; }
-    .grid2{ display:grid; grid-template-columns: 1.05fr 0.95fr; gap:12px; align-items:start; }
-    @media (max-width: 980px){ .grid2{ grid-template-columns: 1fr; } }
+    /* ── Page frame ─────────────────────────────────────────── */
+    .header-inner{ grid-template-columns: 1fr; }
+    .stack{ display:grid; gap:14px; margin-top:14px; }
+    /* 44px tap targets for the shared header links */
+    .skip-link{ min-height:44px; display:inline-flex; align-items:center; }
+    .crumb-link{ display:inline-flex; align-items:center; min-height:44px; }
+    .crumbbar{ margin: 0 0 4px; }
+    .howto summary{ min-height:44px; display:flex; align-items:center; }
+    .howto{ padding-top: 0; padding-bottom: 0; }
+    .howto[open]{ padding-bottom: 10px; }
+    .howto-body{ margin-top: 0; }
 
+
+    /* ── Lab layout: one column on phones, two above 900px ──── */
+    .lab{
+      display:grid;
+      grid-template-columns: minmax(0,1fr);
+      grid-template-areas:
+        "scenario"
+        "graph"
+        "chain"
+        "question";
+      gap: 12px;
+    }
+    .scenario-card{ grid-area: scenario; }
+    .graph-card{ grid-area: graph; }
+    .chain-card{ grid-area: chain; }
+    .question-card{ grid-area: question; }
+    @media (min-width: 901px){
+      .lab{
+        grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+        grid-template-rows: auto auto 1fr;
+        grid-template-areas:
+          "scenario graph"
+          "chain    graph"
+          "question graph";
+        column-gap: 18px;
+      }
+      .graph-card{ position: sticky; top: 16px; align-self: start; }
+    }
+
+    .btn{ min-height:44px; font-family:var(--font-sans); font-size:0.875rem; }
+
+    /* ── Scenario card ──────────────────────────────────────── */
     .box{
       border: 1px solid var(--line);
       border-radius: 16px;
       background: rgba(246,242,234,0.35);
       padding: 12px;
     }
-
-    .chartCard{
-      height: 460px;
-      border:1px solid rgba(0,0,0,0.08);
-      border-radius: 14px;
-      background: rgba(255,255,255,0.75);
-      padding: 10px;
-    }
-    canvas{ width:100%; height:100%; display:block; }
-
+    .scenario-head{ display:flex; gap:8px; align-items:flex-start; justify-content:space-between; }
     .scenarioTitle{
-      font-weight: 900;
-      color: var(--ink);
-      font-size: 1rem;
-      line-height: 1.25;
-      margin: 0;
+      font-weight: 800; color: var(--ink);
+      font-size: 1rem; line-height: 1.3; margin: 0;
     }
     .scenarioDesc{
-      margin-top: 6px;
-      color: var(--ink-2);
-      font-size: 0.8125rem;
-      line-height: 1.45;
+      margin: 6px 0 0; color: var(--ink-2);
+      font-size: 0.875rem; line-height: 1.5;
+    }
+    .stretch-tag{
+      flex-shrink:0;
+      display:inline-block; padding: 2px 8px; border-radius: 999px;
+      border: 1.5px solid var(--amber); color: var(--amber);
+      background: rgba(140,72,0,0.06);
+      font-size: 0.6875rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .06em;
     }
 
-    .predWrap{ display:grid; gap:12px; margin-top: 12px; }
-    .predGrid2{
-      display:grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      align-items:start;
-    }
-    @media (max-width: 700px){ .predGrid2{ grid-template-columns: 1fr; } }
+    /* ── Graph card (CLAUDE.md standard) ────────────────────── */
+    .graph-card{background:var(--panel);border:1px solid var(--line);
+      border-radius:16px;padding:10px;box-shadow:var(--shadow);}
+    .graph-title{font-size:0.75rem;font-weight:800;color:var(--accent);
+      text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;}
+    .canvas-wrap{position:relative;width:100%;aspect-ratio:4/3;border-radius:10px;
+      overflow:hidden;background:rgba(246,242,234,.45);
+      border:1px solid var(--line);}
+    .canvas-wrap canvas{display:block;width:100%;height:100%;}
+    .graph-key{ margin-top:6px; font-size:0.75rem; color:var(--muted); line-height:1.4; }
 
-    .predCol{
-      border: 1px solid rgba(0,0,0,0.08);
-      border-radius: 14px;
-      background: rgba(255,255,255,0.70);
-      padding: 10px;
-    }
-    .predCol h4{
-      margin: 0 0 8px 0;
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: .08em;
-      color: var(--muted);
-    }
-
-    .control{ display:grid; gap:6px; margin-bottom: 10px; }
-    .control label{
-      display:block;
-      font-size: 0.6875rem;
-      text-transform: uppercase;
-      letter-spacing: .08em;
-      color: var(--muted);
-    }
-    select{
-      width: 100%;
-      border:1.5px solid #8c7f72;
-      border-radius: 12px;
-      padding: 10px 10px;
-      background:#fff;
-      font-family: var(--font-sans);
+    /* ── Chain ──────────────────────────────────────────────── */
+    .chain-label{ font-size:0.6875rem; font-weight:800; color:var(--muted);
+      text-transform:uppercase; letter-spacing:.08em; margin-bottom:6px; }
+    .chain{
+      font-family: var(--mono);
+      font-size: 0.875rem;
+      line-height: 1.6;
       color: var(--ink);
-      font-variant-numeric: tabular-nums;
+      background: var(--panel);
+      border: 1.5px solid var(--line-2);
+      border-radius: 14px;
+      padding: 8px 12px;
+      overflow-wrap: anywhere;
+    }
+    .chain.empty{ color: var(--muted); font-style: italic; font-family: var(--font-sans); }
+    .chain .arrow{ color: var(--muted); }
+    .chain-note{ margin: 8px 0 0; font-size: 0.8125rem; color: var(--ink-2); line-height: 1.5; }
+
+    /* ── Question ───────────────────────────────────────────── */
+    .qHeading{
+      margin: 0; text-transform: none; letter-spacing: 0;
+      color: var(--ink); font-size: 1rem; line-height: 1.35; font-weight: 800;
+    }
+    .qHeading:focus{ outline: none; }
+    .qHeading:focus-visible{ outline:3px solid var(--accent); outline-offset:2px; }
+    .qnum{
+      display:block; font-size:0.75rem; font-weight:700; color:var(--accent);
+      text-transform:uppercase; letter-spacing:.08em; margin-bottom:4px;
     }
 
-    .actionsRow{
-      display:flex;
-      gap:10px;
-      flex-wrap:wrap;
-      align-items:center;
-      margin-top: 6px;
+    .choices{ display:grid; gap:8px; margin-top: 10px; }
+    /* Each answer is a button: tapping it checks that answer. */
+    .choice{
+      display:flex; gap:10px; align-items:center;
+      width:100%; min-height:44px;
+      padding: 10px 12px;
+      border: 1.5px solid #8c7f72;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.85);
+      font: inherit; text-align:left; cursor: pointer;
+      transition: border-color .12s, background .12s;
     }
+    .choice:hover:not([aria-disabled="true"]){
+      border-color: var(--accent); background: rgba(47,93,124,0.07); }
+    .choice[aria-disabled="true"]{ cursor: default; }
+    .choice.correct{ border:2px solid var(--good); background: rgba(21,92,56,0.07); }
+    .choice.incorrect{ border:2px solid var(--bad); background: rgba(180,35,24,0.06); }
+    .choiceText{ color: var(--ink); font-size: 0.875rem; line-height: 1.35; }
+    .choice-indicator{ margin-left:auto; font-size:1rem; font-weight:700; flex-shrink:0; }
+    .choice-indicator.correct{ color: var(--good); }
+    .choice-indicator.incorrect{ color: var(--bad); }
 
     .feedback{
-      margin-top: 10px;
-      border-top: 1px solid rgba(0,0,0,0.08);
-      padding-top: 10px;
+      margin-top: 12px;
       color: var(--ink-2);
-      font-size: 0.8125rem;
+      font-size: 0.875rem;
       line-height: 1.5;
     }
     .feedback:empty{ display:none; }
-    .tagOK{
-      display:inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(34,139,34,0.12);
-      border: 1px solid rgba(34,139,34,0.25);
-      color: rgba(34,120,34,1);
-      font-weight: 800;
-      font-size: 0.75rem;
-      margin-right: 8px;
+    .tagOK, .tagBad{
+      display:inline-block; padding: 2px 8px; border-radius: 999px;
+      font-weight: 800; font-size: 0.75rem; margin-right: 8px;
     }
-    .tagBad{
-      display:inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(178,34,34,0.10);
-      border: 1px solid rgba(178,34,34,0.25);
-      color: rgba(140,0,0,0.95);
-      font-weight: 800;
-      font-size: 0.75rem;
-      margin-right: 8px;
+    .tagOK{ background: rgba(21,92,56,0.10); border: 1px solid rgba(21,92,56,0.40); color: var(--good); }
+    .tagBad{ background: rgba(180,35,24,0.08); border: 1px solid rgba(180,35,24,0.35); color: var(--bad); }
+    .q-head{ display:flex; gap:10px; align-items:flex-start; justify-content:space-between; }
+    .why-btn{ flex-shrink:0; padding: 6px 14px; }
+    .next-row{ margin-top: 12px; display:flex; flex-wrap:wrap; gap:10px;
+      align-items:center; justify-content:space-between; }
+    .skip-btn{
+      min-height:44px; padding: 0 4px; margin-left:auto;
+      border:none; background:none; cursor:pointer;
+      font-family:var(--font-sans); font-size:0.8125rem; font-weight:600;
+      color:var(--accent); text-decoration:underline; text-underline-offset:3px;
     }
+    .skip-btn:hover{ color:#264d68; }
 
+    /* ── Why? box and traps ─────────────────────────────────── */
     .whyBox{
       margin-top: 10px;
       border: 1px solid var(--line);
       border-radius: 14px;
-      background: rgba(255,255,255,0.72);
-      padding: 10px;
-      display:none;
+      background: var(--panel);
+      padding: 12px;
+      font-size: 0.8125rem; color: var(--ink-2); line-height: 1.5;
     }
-    .whyRow{
-      display:grid;
-      grid-template-columns: 1fr 1fr;
-      gap:10px;
-    }
-    @media (max-width: 980px){ .whyRow{ grid-template-columns: 1fr; } }
-    .whyCol h4{
-      margin: 0 0 6px 0;
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: .08em;
-      color: var(--muted);
-    }
-    .whyCol ul{
-      margin: 0;
-      padding-left: 18px;
-      color: var(--ink-2);
-      font-size: 0.75rem;
-      line-height: 1.45;
-    }
-    .whyHi{
-      font-weight: 900;
-      color: var(--accent);
-    }
+    .whyBox p{ margin: 0 0 8px; }
+    .why-cols{ display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 520px){ .why-cols{ grid-template-columns: 1fr; } }
+    .why-cols h3{ margin: 4px 0 4px; font-size: 0.8125rem; color: var(--ink); }
+    .why-cols h4{ margin: 6px 0 2px; font-size: 0.6875rem; color: var(--muted);
+      text-transform: uppercase; letter-spacing: .06em; }
+    .why-cols ul{ margin: 0; padding-left: 18px; }
+    .why-cols li.hl{ font-weight: 800; color: var(--ink); }
+    .hl-mark{ font-weight: 800; color: var(--accent); }
 
-    .mini{
-      font-size: 0.75rem;
-      color: var(--muted);
-      line-height: 1.45;
-      margin-top: 6px;
+    .traps h2{ margin-bottom: 6px; }
+    .traps ul{ margin: 0; padding-left: 18px; font-size: 0.8125rem; color: var(--ink-2); line-height: 1.55; }
+
+    footer .footer-inner{ padding: 12px 0 18px; border-top:1px solid var(--line);
+      margin-top: 18px; font-size:0.75rem; color:var(--muted); }
+
+    /* ── Phone spacing (kept last so it wins) ───────────────── */
+    @media (max-width: 600px){
+      .container{ padding: 12px; }
+      .panel{ padding: 10px; }
+      h1{ font-size: 1.75rem; }
+      .lab{ gap: 10px; }
+      .graph-card{ padding: 8px; }
+      .graph-title{ margin-bottom: 6px; }
+      .question-card{ padding: 10px; }
+      .choices{ gap: 6px; }
+      .chain-label{ margin-bottom: 4px; }
     }
   </style>
-
-  <script defer src="data.js"></script>
-  <script defer src="app.js"></script>
 </head>
 
 <body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
+
   <header class="page-header">
     <div class="container">
       <nav class="crumbbar" aria-label="Breadcrumb">
@@ -206,193 +259,136 @@
 
       <div class="header-inner">
         <div class="title-block">
-          <div class="kicker">Microeconomics Practice Lab</div>
-          <h1>Movement Along vs Shift: Supply & Demand</h1>
+          <div class="kicker">Macroeconomics Practice Lab</div>
+          <h1>Movement Along vs. Shift: Supply and Demand</h1>
           <p class="sub">
-            First classify what changes (shift vs movement along). Then predict shortage/surplus and how price and quantity adjust.
+            Read the scenario, then answer four short questions: what changes,
+            which curve shifts, the shortage or surplus, and the new equilibrium.
           </p>
 
           <details class="howto">
             <summary>Instructions</summary>
             <div class="howto-body">
               <ol>
-                <li><strong>Click New Scenario.</strong> The graph starts at the initial equilibrium marked by <strong>P₁</strong> and <strong>Q₁</strong>.</li>
-                <li><strong>Stage 1 (classify the shock):</strong>
-                  <ul>
-                    <li>For <strong>Demand</strong>, choose: <em>No change</em>, <em>Movement along</em>, or <em>Shift</em>, then choose the direction.</li>
-                    <li>For <strong>Supply</strong>, do the same. (Supply shifts are described as “up” (decrease) or “down” (increase).)</li>
-                    <li>Important: when one curve shifts, the equilibrium price changes, which causes a <strong>movement along the other curve</strong>.</li>
-                  </ul>
-                </li>
-                <li>Click <strong>Check predictions</strong>. If correct, the app reveals the shifted curve(s) (but not the new equilibrium yet).</li>
-                <li><strong>Stage 2 (predict adjustment):</strong> At the original price <strong>P₁</strong>, decide whether there is:
-                  <strong>excess demand (shortage)</strong> or <strong>excess supply (surplus)</strong>, then predict whether <strong>price rises/falls</strong> and whether <strong>quantity rises/falls</strong>.</li>
-                <li>Click <strong>Check outcome</strong>. If correct, the app reveals the shortage/surplus on the graph and shows the new equilibrium <strong>P₂</strong>, <strong>Q₂</strong>.</li>
-                <li>Use <strong>Why?</strong> to see which shifter changed (income, input costs, technology, etc.).</li>
+                <li>Answer the four questions in order. Tap an answer to check it.
+                  If it is marked ✗, read the hint and try again.</li>
+                <li>Watch the graph: it updates after each correct answer.</li>
+                <li>The chain under the graph sums up the whole story.</li>
               </ol>
+              <p class="howto-note">
+                Tip: The key question every time: <strong>at the same price</strong>,
+                will buyers want to buy more or less? Will sellers want to sell more
+                or less? If neither, no curve shifts.
+              </p>
             </div>
           </details>
-        </div>
-
-        <div class="controls-card">
-          <div class="controls-actions">
-            <button id="newBtn" class="btn primary">New Scenario</button>
-            <button id="resetBtn" class="btn subtle">Reset</button>
-          </div>
-          <div id="status" class="status" aria-live="polite"></div>
         </div>
       </div>
     </div>
   </header>
 
   <main id="main-content" class="container stack">
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Scenario and predictions</h2>
-        <p class="panel-sub">Stage 1: classify the change. Stage 2: predict adjustment.</p>
-      </div>
+    <section class="panel" aria-labelledby="labHeading">
+      <h2 id="labHeading" class="sr-only">Practice</h2>
 
-      <div class="grid2">
-        <div class="box">
-          <p class="scenarioTitle" id="scTitle">—</p>
-          <p class="scenarioDesc" id="scDesc">Click “New Scenario” to begin.</p>
-
-          <div class="predWrap">
-            <div class="predGrid2">
-              <div class="predCol">
-                <h4>Demand prediction</h4>
-
-                <div class="control">
-                  <label for="dAction">Action</label>
-                  <select id="dAction">
-                    <option value="" selected>Select…</option>
-                    <option value="NONE">No change</option>
-                    <option value="ALONG">Movement along</option>
-                    <option value="SHIFT">Shift</option>
-                  </select>
-                </div>
-
-                <div class="control">
-                  <label for="dDir">Direction</label>
-                  <select id="dDir">
-                    <option value="" selected>Select…</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="predCol">
-                <h4>Supply prediction</h4>
-
-                <div class="control">
-                  <label for="sAction">Action</label>
-                  <select id="sAction">
-                    <option value="" selected>Select…</option>
-                    <option value="NONE">No change</option>
-                    <option value="ALONG">Movement along</option>
-                    <option value="SHIFT">Shift</option>
-                  </select>
-                </div>
-
-                <div class="control">
-                  <label for="sDir">Direction</label>
-                  <select id="sDir">
-                    <option value="" selected>Select…</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div class="actionsRow">
-              <button id="check1Btn" class="btn">Check predictions</button>
-              <button id="whyBtn" class="btn subtle" aria-expanded="false" aria-controls="whyBox">Why?</button>
-              <div class="mini" id="stageHint">Stage 1: classify demand/supply changes.</div>
-            </div>
-
-            <div class="whyBox" id="whyBox">
-              <div class="whyRow">
-                <div class="whyCol">
-                  <h4>Demand shifters</h4>
-                  <ul id="whyDemand"></ul>
-                </div>
-                <div class="whyCol">
-                  <h4>Supply shifters</h4>
-                  <ul id="whySupply"></ul>
-                </div>
-              </div>
-              <div class="mini" id="whyNote">After you pass Stage 1, the app highlights what changed.</div>
-            </div>
-
-            <div class="feedback" id="fb1" aria-live="polite" aria-atomic="true"></div>
-
-            <div id="stage2" style="display:none;">
-              <div class="predCol" style="margin-top:12px;">
-                <h4>Market outcome prediction</h4>
-
-                <div class="predGrid2">
-                  <div class="control">
-                    <label for="excess">At the original price P₁, is there…</label>
-                    <select id="excess">
-                      <option value="" selected>Select…</option>
-                      <option value="ED">Excess demand (shortage)</option>
-                      <option value="ES">Excess supply (surplus)</option>
-                      <option value="NONE">No imbalance</option>
-                    </select>
-                  </div>
-
-                  <div class="control">
-                    <label for="pMove">Price will…</label>
-                    <select id="pMove">
-                      <option value="" selected>Select…</option>
-                      <option value="UP">Rise</option>
-                      <option value="DOWN">Fall</option>
-                      <option value="NONE">Stay the same</option>
-                    </select>
-                  </div>
-
-                  <div class="control">
-                    <label for="qMove">Quantity will…</label>
-                    <select id="qMove">
-                      <option value="" selected>Select…</option>
-                      <option value="UP">Rise</option>
-                      <option value="DOWN">Fall</option>
-                      <option value="AMB">Be ambiguous</option>
-                      <option value="NONE">Stay the same</option>
-                    </select>
-                  </div>
-
-                  <div class="control">
-                    <label>&nbsp;</label>
-                    <div class="mini">Quantity is only “ambiguous” when both curves shift in opposite directions.</div>
-                  </div>
-                </div>
-
-                <div class="actionsRow">
-                  <button id="check2Btn" class="btn">Check outcome</button>
-                  <div class="mini" id="stage2Hint">Stage 2: shortage/surplus → price adjusts → new equilibrium.</div>
-                </div>
-
-                <div class="feedback" id="fb2" aria-live="polite" aria-atomic="true"></div>
-              </div>
-            </div>
+      <div class="lab">
+        <!-- Scenario -->
+        <div class="scenario-card box">
+          <div class="scenario-head">
+            <p class="scenarioTitle" id="scTitle">—</p>
+            <span class="stretch-tag hidden" id="scStretch">Stretch</span>
           </div>
+          <p class="scenarioDesc" id="scDesc">Loading…</p>
         </div>
 
-        <div class="box">
-          <div class="graph-title" id="chartTitle" style="font-size:0.75rem;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">Supply &amp; Demand Graph</div>
-          <div class="chartCard">
-            <canvas id="chart" width="980" height="620"
+        <!-- Graph -->
+        <div class="graph-card">
+          <div class="graph-title" id="sdGraphTitle">Supply and Demand Graph</div>
+          <div class="canvas-wrap" id="sdWrap">
+            <canvas id="sdCanvas"
                     role="img"
-                    aria-labelledby="chartTitle"
-                    aria-describedby="chartDesc"></canvas>
+                    aria-labelledby="sdGraphTitle"
+                    aria-describedby="sdGraphDesc"></canvas>
           </div>
-          <div class="mini">
-            Dashed curves = original. Solid curves = revealed shifts. Guides mark P₁/Q₁ (and later P₂/Q₂).
-          </div>
+          <div class="graph-key">Solid: current curves. Dashed curve: where it was before it shifted. Thin dashed lines: guides to the axes.</div>
+        </div>
+        <section class="sr-only" id="graphsDesc" aria-live="polite" aria-atomic="true">
+          <p id="sdGraphDesc">Supply and demand graph.</p>
+        </section>
+
+        <!-- Chain -->
+        <div class="chain-card">
+          <div class="chain-label" id="chainLabel">Your chain</div>
+          <div class="chain empty" id="chain">Your chain builds here</div>
+          <p class="chain-note hidden" id="chainNote"></p>
         </div>
 
-        <p class="sr-only" id="chartDesc" aria-live="polite" aria-atomic="true">Supply and demand graph. Click New Scenario to begin.</p>
+        <!-- Question -->
+        <div class="question-card box">
+          <div class="q-head">
+            <h2 class="qHeading" id="qHeading" tabindex="-1">
+              <span class="qnum" id="qNum">Question 1 of 4</span>
+              <span id="qText">—</span>
+            </h2>
+            <button id="whyBtn" type="button" class="btn subtle why-btn"
+                    aria-expanded="false" aria-controls="whyBox">Why?</button>
+          </div>
+          <div class="whyBox hidden" id="whyBox">
+            <p>A curve shifts when something makes buyers (or sellers) want more
+              or less <strong>at the same price</strong>. A change in the good’s own
+              price never shifts a curve: it moves us along it.</p>
+            <div class="why-cols">
+              <div>
+                <h3>Demand shifters</h3>
+                <h4>In the lecture notes</h4>
+                <ul id="whyDNotes"></ul>
+                <h4>Stretch</h4>
+                <ul id="whyDStretch"></ul>
+              </div>
+              <div>
+                <h3>Supply shifters</h3>
+                <h4>In the lecture notes</h4>
+                <ul id="whySNotes"></ul>
+                <h4>Stretch</h4>
+                <ul id="whySStretch"></ul>
+              </div>
+            </div>
+          </div>
+          <div class="choices" id="choices" role="group" aria-labelledby="qHeading"></div>
+          <div class="feedback" id="feedback" aria-live="polite" aria-atomic="true"></div>
+          <div class="next-row">
+            <button id="nextBtn" type="button" class="btn primary hidden">Next question →</button>
+            <button id="skipBtn" type="button" class="skip-btn">Skip this scenario</button>
+          </div>
+        </div>
       </div>
     </section>
+
+    <section class="panel traps" aria-labelledby="trapsHeading">
+      <h2 id="trapsHeading">Common traps</h2>
+      <ul>
+        <li>Calling a change in quantity demanded a change in demand.</li>
+        <li>Shifting a curve because the good’s own price changed.</li>
+        <li>Shifting the wrong curve. Ask whom the change affects directly.</li>
+        <li>Getting the price right but the quantity backwards: after a shift,
+          quantity moves along the curve that did not shift.</li>
+      </ul>
+    </section>
   </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-inner">
+        <span>ECON 002 — Principles of Macroeconomics</span>
+        <span>interactiveecon.github.io</span>
+      </div>
+    </div>
+  </footer>
+
+<script src="/assets/session.js"></script>
+<script src="/assets/discussion-modal.js"></script>
+<script src="/assets/discussion-pdf.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
