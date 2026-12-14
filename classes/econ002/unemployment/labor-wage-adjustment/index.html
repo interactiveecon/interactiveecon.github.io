@@ -135,6 +135,8 @@
       transition:background .12s;white-space:nowrap;}
     .primary-btn:hover{background:#264d68;}
     .primary-btn:disabled{opacity:.4;cursor:not-allowed;}
+    /* Tap targets at least 44px tall */
+    .option-btn,.primary-btn,.num-input{min-height:44px;}
     .btn-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center;}
 
     /* ── Cards / text ──────────────────────────────────────────── */
@@ -193,12 +195,18 @@
       padding:12px;font-size:0.875rem;color:var(--ink-2);line-height:1.5;}
     .reason-card strong{display:block;color:var(--ink);margin-bottom:4px;}
 
-    .aside-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;
-      margin-bottom:14px;box-shadow:var(--shadow);}
-    .aside-box summary{cursor:pointer;padding:12px 18px;font-weight:700;
-      font-size:0.9375rem;color:var(--accent);}
-    .aside-box .aside-body{padding:0 18px 14px;font-size:0.9375rem;
-      color:var(--ink-2);line-height:1.55;}
+    /* ── Warm-up ───────────────────────────────────────────────── */
+    .wu-q{border-top:1px solid var(--line);padding-top:14px;margin-top:14px;}
+    .wu-q:first-child{border-top:none;margin-top:4px;padding-top:4px;}
+    .wu-group{display:flex;flex-direction:column;gap:6px;align-items:stretch;}
+    .wu-group .option-btn{width:100%;text-align:left;font-weight:600;
+      font-size:0.875rem;line-height:1.4;display:flex;align-items:center;gap:8px;}
+    .wu-mark{flex:0 0 auto;font-weight:900;min-width:1em;}
+    .wu-group .option-btn.wu-wrong{border-color:var(--bad);color:#7a1810;}
+    .wu-group .option-btn.wu-right,
+    .wu-group .option-btn.wu-right:disabled{border-color:var(--good);border-width:2.5px;
+      background:rgba(21,92,56,.08);color:#0d4427;opacity:1;}
+    .wu-group .option-btn:disabled:not(.wu-right){opacity:.6;}
 
     /* ── Check your understanding ──────────────────────────────── */
     .cyu-q{border-top:1px solid var(--line);padding-top:14px;margin-top:14px;}
@@ -247,8 +255,10 @@
           <em>speed</em> of the wage adjustment creates temporary (cyclical)
           unemployment.</p>
           <ol>
+            <li><strong>Read the graph.</strong> Answer three warm-up questions
+            about the labor market before the recession.</li>
             <li><strong>Choose a wage world.</strong> Pick Flexible or Sticky.</li>
-            <li><strong>Predict.</strong> Say where the economy will be after 6
+            <li><strong>Predict.</strong> Say where the economy will be after 2
             months and click <strong>Lock in prediction</strong>.</li>
             <li><strong>Advance.</strong> Step one month at a time, or run to
             month 8. Watch the labor-market graph and the unemployment timeline.</li>
@@ -267,6 +277,15 @@
 
 <main id="main-content" class="lab-wrap">
 
+  <!-- ── Warm-up: read the graph ───────────────────────────────── -->
+  <section class="card" aria-labelledby="warmupTitle">
+    <h2 id="warmupTitle">Before the recession: read the graph</h2>
+    <p>Look at the labor-market graph below. At month 0 it shows labor supply (LS),
+    labor demand (LD) and point A, where they cross. Tap an answer; if it is not
+    right, try another.</p>
+    <div id="warmup"></div>
+  </section>
+
   <!-- ── Controls ──────────────────────────────────────────────── -->
   <section class="card" aria-labelledby="controlsTitle">
     <h2 id="controlsTitle">Run the recession</h2>
@@ -283,7 +302,7 @@
 
     <div class="predict-box" id="predictBox">
       <div class="step-label">Predict first</div>
-      <p id="predictQ"><strong>After 6 months, where will this economy be?</strong>
+      <p id="predictQ"><strong>After 2 months, where will this economy be?</strong>
       <span id="predictMode">(Flexible wages)</span></p>
       <div class="shock-group" role="group" aria-labelledby="predictQ" id="predictGroup">
         <button type="button" class="option-btn" aria-pressed="false" data-pred="A">Point A</button>
@@ -354,7 +373,7 @@
   </div>
   <p class="note">Quantities are in millions of workers (m). The numbers are exaggerated
   so the graph is readable. Since 1948, the U.S. unemployment rate has ranged between
-  about 2.5% and 10%.</p>
+  about 2.5% and 14.7%.</p>
 
   <!-- ── Teaching callouts ─────────────────────────────────────── -->
   <div id="bothCallout" class="callout info hidden" role="status">
@@ -385,15 +404,6 @@
         a cut first.</div>
     </div>
   </div>
-
-  <details class="aside-box">
-    <summary>What about a boom?</summary>
-    <div class="aside-body">
-      <p>Wages are sticky <strong>downward</strong>. In a boom, labor demand shifts
-      right and the real wage rises in both worlds, so flexible and sticky wages give
-      the same result. Stickiness matters in recessions.</p>
-    </div>
-  </details>
 
   <!-- ── Check your understanding ──────────────────────────────── -->
   <section class="card" aria-labelledby="cyuTitle">
@@ -1117,7 +1127,7 @@ function advance(){
     st.seenC = true;
     $('workersCallout').classList.remove('hidden');
   }
-  if(st.month === 6) revealPrediction();
+  if(st.month === 2) revealPrediction();
   syncButtons();
   updateReadout();
   updatePhase();
@@ -1125,16 +1135,16 @@ function advance(){
 }
 
 function revealPrediction(){
-  const truth = pointName(stateAt(st.mode, 6));
+  const truth = pointName(stateAt(st.mode, 2));     // flexible → C, sticky → B
   const right = st.predicted === truth;
   const el = $('predictStatus');
   el.className = 'feedback ' + (right ? 'correct' : 'incorrect');
   const why = st.mode === 'flexible'
-    ? 'With flexible wages, the real wage fell to W/P′ = 4 right away in month 1, so the economy has been at C ever since.'
-    : 'With sticky wages, the economy sat at B for two months, then the real wage fell a little each month until it reached W/P′ = 4 at month 6.';
+    ? 'At month 2 the economy is at C. The real wage fell right away, so the market cleared.'
+    : 'At month 2 the economy is still at B. The real wage has not started to fall, so 2 million people who want jobs cannot find one.';
   el.innerHTML = `<span class="symbol" aria-hidden="true">${right ? '✓' : '✗'}</span>` +
     `<strong>${right ? 'Your prediction was right.' : 'Not this time.'}</strong> ` +
-    `You predicted point ${st.predicted}. At month 6 the economy is at point ${truth}. ${why}`;
+    `You predicted point ${st.predicted}. ${why}`;
 }
 
 MODE_BTNS.forEach(b => b.addEventListener('click', () => {
@@ -1157,7 +1167,7 @@ $lock.addEventListener('click', () => {
   const el = $('predictStatus');
   el.className = 'feedback info';
   el.innerHTML = `<span class="symbol" aria-hidden="true">●</span>Prediction locked: point ${st.predicted}. ` +
-    'Advance to month 6 to find out.';
+    'Advance to month 2 to find out.';
   syncButtons();
   updatePhase();
   $advance.focus();
@@ -1176,6 +1186,84 @@ $run.addEventListener('click', () => {
 });
 
 $reset.addEventListener('click', resetRun);
+
+/* ─────────────────────────────────────────────────────────────────
+   Warm-up: read the graph (unlimited tries, fixed order, not gated,
+   not cleared by Reset)
+   ───────────────────────────────────────────────────────────────── */
+const WARMUP = [
+  {
+    prompt: 'Why does labor demand (LD) slope down?',
+    options: [
+      { text: 'A higher real wage makes each worker cost more, so firms hire fewer workers.', correct: true,
+        fb: 'Correct ✓ Labor demand is the number of workers firms want to hire (think: the number of jobs).' },
+      { text: 'A higher real wage makes more people look for jobs.',
+        fb: 'Not quite ✗ That is true, but it describes the people looking for work. Which curve is about them?' },
+      { text: 'Workers want to work less when the real wage is higher.',
+        fb: 'Not quite ✗ Labor demand is about firms, not workers. What does a higher wage mean for a firm?' }
+    ]
+  },
+  {
+    prompt: 'Why does labor supply (LS) slope up?',
+    options: [
+      { text: 'Firms hire more workers when the real wage is higher.',
+        fb: 'Not quite ✗ Firms want fewer workers when each one costs more. Labor supply is about the people looking for jobs.' },
+      { text: 'A higher real wage makes working pay more compared with not working, so more people look for jobs.', correct: true,
+        fb: 'Correct ✓ Labor supply is the number of people looking for jobs.' },
+      { text: 'The population grows when the real wage rises.',
+        fb: 'Not quite ✗ The population is the same at every point on the curve. Why would more of those people want a job at a higher wage?' }
+    ]
+  },
+  {
+    prompt: 'At point A, how many people are unemployed?',
+    options: [
+      { text: '5 million, the number employed',
+        fb: 'Not quite ✗ Those 5 million have jobs. Is anyone who wants a job at W/P<sup>*</sup> = 5 without one?' },
+      { text: 'Everyone who is not working at W/P<sup>*</sup> = 5',
+        fb: 'Not quite ✗ People who do not want a job at this wage are not looking for one. That puts them out of the labor force, not unemployed.' },
+      { text: 'Zero: everyone who wants a job at W/P<sup>*</sup> = 5 has one.', correct: true,
+        fb: 'Correct ✓ At the equilibrium, the number of jobs equals the number of people looking for jobs.' }
+    ]
+  }
+];
+
+function renderWarmup(){
+  const root = $('warmup');
+  WARMUP.forEach((q, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'wu-q';
+    const pid = `wuP${i}`;
+    let html = `<p class="cyu-prompt" id="${pid}">W${i + 1}. ${q.prompt}</p>` +
+      `<div class="wu-group" role="group" aria-labelledby="${pid}">`;
+    q.options.forEach((o, j) => {
+      html += `<button type="button" class="option-btn" data-wu="${j}">` +
+        `<span class="wu-mark" aria-hidden="true"></span><span class="wu-text">${o.text}</span>` +
+        `<span class="sr-only wu-sr"></span></button>`;
+    });
+    html += `</div><div id="wuFb${i}" class="feedback hidden" tabindex="-1" aria-live="polite" aria-atomic="true"></div>`;
+    wrap.innerHTML = html;
+    root.appendChild(wrap);
+
+    const btns = Array.from(wrap.querySelectorAll('[data-wu]'));
+    const fbEl = $(`wuFb${i}`);
+    btns.forEach(b => b.addEventListener('click', () => {
+      const o = q.options[+b.getAttribute('data-wu')];
+      fbEl.className = 'feedback ' + (o.correct ? 'correct' : 'incorrect');
+      fbEl.innerHTML = o.fb;
+      if(o.correct){
+        b.classList.add('wu-right');
+        b.querySelector('.wu-mark').textContent = '✓';
+        b.querySelector('.wu-sr').textContent = ' (correct answer)';
+        btns.forEach(x => { x.disabled = true; });
+        fbEl.focus();                       // keep focus off the now-disabled button
+      } else {
+        b.classList.add('wu-wrong');
+        b.querySelector('.wu-mark').textContent = '✗';
+        b.querySelector('.wu-sr').textContent = ' (not quite, try another)';
+      }
+    }));
+  });
+}
 
 /* ─────────────────────────────────────────────────────────────────
    Check your understanding (Check Answer → hint → worked solution)
@@ -1344,6 +1432,7 @@ window.addEventListener('resize', () => {
   _resizeTimer = setTimeout(redraw, 80);
 });
 
+renderWarmup();
 renderCYU();
 resetRun();
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
