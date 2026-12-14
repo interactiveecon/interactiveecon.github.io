@@ -493,11 +493,40 @@ const TYPES = {
 
 /* ── Graph drawing ──────────────────────────────────────────── */
 
-const GRAPH = { W:400, H:440, L:24, T:46, B:48, FS:17 };
+/* Left and bottom margins leave room for the values written on the axes. */
+const GRAPH = { W:440, H:480, L:50, T:46, B:66, FS:17 };
 
 /* An axis starts at 0 unless it gives a min, which zooms the graph in so
    points that are close together can still be tapped apart. */
 const axisMin = a => Number.isFinite(a.min) ? a.min : 0;
+
+const arr = x => Array.isArray(x) ? x : [];
+const round2 = v => Math.round(v * 100) / 100;
+
+/* Every point drawn on a graph: the tap targets, then the marked points
+   (labeled dots a question refers to, which are not answer choices). */
+const graphPoints = q => [...arr(q.targets).map(t => t.at), ...arr(q.graph.marks).map(m => m.at)];
+
+/* Values written on each axis: where each point sits (unless the graph says
+   values:false, for axes with no meaningful numbers), plus any listed ticks. */
+function axisValues(g, pts){
+  const show = g.values !== false;
+  const uniq = a => [...new Set(a.map(round2))].sort((a, b) => a - b);
+  return { x:uniq([...(show ? pts.map(p => p[0]) : []), ...arr(g.x.ticks)]),
+           y:uniq([...(show ? pts.map(p => p[1]) : []), ...arr(g.y.ticks)]) };
+}
+
+/* The slopes (as signs) of the curves that pass through a point. */
+function slopesAt(g, pt){
+  const out = new Set();
+  graphPaths(g).forEach(c => c.points.slice(1).forEach((b, i) => {
+    const a = c.points[i];
+    if(a[0] === b[0] || pt[0] < Math.min(a[0], b[0]) || pt[0] > Math.max(a[0], b[0])) return;
+    const y = a[1] + (pt[0] - a[0]) * (b[1] - a[1]) / (b[0] - a[0]);
+    if(Math.abs(y - pt[1]) < 1e-6 * Math.max(1, Math.abs(g.y.max))) out.add(Math.sign((b[1] - a[1]) * (b[0] - a[0])));
+  }));
+  return out;
+}
 
 function graphScale(g){
   const { W, H, L, T, B } = GRAPH, pw = W - L - 14, ph = H - T - B;
@@ -531,7 +560,19 @@ const rightEnd = c => isVertical(c)
 function drawGraph(q){
   const { W, H, L, T, B } = GRAPH, g = q.graph, s = graphScale(g);
   const svg = svgEl('svg', { viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':describeGraph(q) });
-  const ink = '#374151', line = '#2f5d7c';
+  const ink = '#374151', line = '#2f5d7c', guide = '#8c7f72';
+  const pts = graphPoints(q), vals = axisValues(g, pts), x0 = axisMin(g.x), y0 = axisMin(g.y);
+  /* Dashed guides from each point to its values on both axes. */
+  if(g.values !== false) pts.forEach(([px, py]) => {
+    const d = (py > y0 ? `M${s.x(px)} ${s.y(py)}V${H - B}` : '') + (px > x0 ? `M${s.x(px)} ${s.y(py)}H${L}` : '');
+    if(d) svg.append(svgEl('path', { d, fill:'none', stroke:guide, 'stroke-width':1.5, 'stroke-dasharray':'5 5' }));
+  });
+  vals.x.forEach(v => svg.append(
+    svgEl('path', { d:`M${s.x(v)} ${H - B}v7`, stroke:ink, 'stroke-width':2 }),
+    svgEl('text', { x:s.x(v), y:H - B + 31, fill:ink, 'text-anchor':'middle' }, String(v))));
+  vals.y.forEach(v => svg.append(
+    svgEl('path', { d:`M${L} ${s.y(v)}h-7`, stroke:ink, 'stroke-width':2 }),
+    svgEl('text', { x:L - 11, y:s.y(v) + 6, fill:ink, 'text-anchor':'end' }, String(v))));
   svg.append(
     svgEl('path', { d:`M${L} ${T - 10}V${H - B}H${L + s.pw + 8}`, fill:'none', stroke:ink, 'stroke-width':2.5 }),
     /* A break mark (two short slashes) on any axis that doesn't start at 0. */
@@ -548,7 +589,19 @@ function drawGraph(q){
     'stroke-dasharray':c.style === 'dashed' ? '9 8' : 'none' })));
   paths.filter(c => plain(c.label).trim())
     .forEach(c => svg.append(svgEl('text', { ...labelSpot(c, s), fill:line }, plain(c.label))));
-  q.targets.forEach(t => svg.append(
+  /* Marked points: a small dark dot, its letter placed clear of the curves
+     through it (upper right of a falling curve, upper left of a rising one,
+     straight above a crossing). */
+  arr(g.marks).forEach(m => {
+    const cx = s.x(m.at[0]), cy = s.y(m.at[1]), sl = slopesAt(g, m.at);
+    svg.append(svgEl('circle', { cx, cy, r:7, fill:ink, stroke:'#fff', 'stroke-width':2 }));
+    if(!m.id) return;
+    const spot = sl.size === 1 && sl.has(-1) ? { x:cx + 10, y:cy - 10, 'text-anchor':'start' }
+      : sl.size === 1 && sl.has(1) ? { x:cx - 10, y:cy - 10, 'text-anchor':'end' }
+      : { x:cx, y:cy - 15, 'text-anchor':'middle' };
+    svg.append(svgEl('text', { ...spot, fill:ink }, m.id));
+  });
+  arr(q.targets).forEach(t => svg.append(
     svgEl('circle', { cx:s.x(t.at[0]), cy:s.y(t.at[1]), r:15, fill:'#8c4800', stroke:'#fff', 'stroke-width':2 }),
     svgEl('text', { class:'pt-letter', x:s.x(t.at[0]), y:s.y(t.at[1]) + 6, fill:'#fff', 'text-anchor':'middle' }, t.id)));
   return { svg, percent:p => [s.x(p[0]) / W * 100, s.y(p[1]) / H * 100] };
@@ -596,7 +649,13 @@ function describeGraph(q){
     const p = crossing(c, d);
     if(p){ const t = `${called(c)} and ${called(d)} cross at ${at(p)}.`; out.push(t[0].toUpperCase() + t.slice(1)); }
   }));
-  out.push('Points: ' + q.targets.map(t => `${t.id} at ${at(t.at)}`).join('; ') + '.');
+  const marks = arr(g.marks);
+  if(marks.length) out.push(`Marked point${marks.length > 1 ? 's' : ''}${arr(q.targets).length ? ' (not answer choices)' : ''}: `
+    + marks.map(m => (m.id ? `${m.id} at ` : '') + at(m.at)).join('; ') + '.');
+  if(arr(q.targets).length) out.push('Points: ' + q.targets.map(t => `${t.id} at ${at(t.at)}`).join('; ') + '.');
+  [['x', 'horizontal'], ['y', 'vertical']].forEach(([k, w]) => {
+    if(arr(g[k].ticks).length) out.push(`The ${w} axis is marked at ${arr(g[k].ticks).join(', ')}.`);
+  });
   return out.join(' ');
 }
 
@@ -889,13 +948,15 @@ function buildQuestion(s){
   };
 
   const type = TYPES[q.type].mount(q, host, ctx);
+  /* Any question may carry a graph as a figure; only tap_graph has targets. */
+  const figure = q.graph && q.type !== 'tap_graph' ? el('div', { class:'graph-wrap figure' }, drawGraph(q).svg) : null;
 
   return el('div', { class:'screen' },
     el('h2', { class:'q-head' }, retrying ? `Second try: ${i + 1} of ${n} (not scored)` : `Question ${i + 1} of ${n}`),
     bar,
     el('div', { class:'card' },
       el('div', { class:'where', rich:sectionName(entry.section) }),
-      $prompt, host, checkRow, after),
+      $prompt, figure, host, checkRow, after),
     el('div', {}, el('button', { type:'button', class:'link-btn', on:{ click:() => endSession(s) } }, 'End session')));
 }
 
@@ -1115,6 +1176,8 @@ async function saveReport(r, $msg){
 
 /* ═══ Self-test: index.html?selftest ══════════════════════════ */
 
+const at2 = p => `(${p[0]}, ${p[1]})`;
+
 function runSelfTest(unitList){
   const problems = [], ids = new Set(), unitNumbers = new Set();
   const CHOICE = { name_type:'choices', connect_units:'choices', spot_flaw:'statements' };
@@ -1171,21 +1234,31 @@ function runSelfTest(unitList){
         list(q.rows).forEach(r => { if(!ARROWS.some(a => a.value === r.answer)) p(`the answer for "${plain(r.label)}" isn't up, down or same.`); });
       }
       if(q.type === 'tap_graph'){
-        const ts = list(q.targets);
-        if(!ts.some(t => t.id === q.answer)) p(`the answer "${q.answer}" isn't one of the targets.`);
+        if(!list(q.targets).some(t => t.id === q.answer)) p(`the answer "${q.answer}" isn't one of the targets.`);
         if(!q.graph || !list(q.graph.curves).length) p('no graph.');
-        else {
-          /* 270 px: the width of the graph on the narrowest phone we support. */
-          const g = q.graph, s = graphScale(g), k = 270 / GRAPH.W;
-          const inside = pt => pt[0] >= axisMin(g.x) && pt[0] <= g.x.max && pt[1] >= axisMin(g.y) && pt[1] <= g.y.max;
-          if(!(axisMin(g.x) < g.x.max) || !(axisMin(g.y) < g.y.max)) p('an axis min isn’t below its max.');
-          list(g.curves).forEach(c => { if(!list(c.points).every(inside)) p(`curve "${plain(c.label)}" goes outside the axes.`); });
-          ts.forEach(t => { if(!inside(t.at)) p(`point ${t.id} is outside the axes.`); });
-          ts.forEach((a, i) => ts.slice(i + 1).forEach(b => {
-            if(Math.abs(s.x(a.at[0]) - s.x(b.at[0])) * k < 44 && Math.abs(s.y(a.at[1]) - s.y(b.at[1])) * k < 44)
-              p(`points ${a.id} and ${b.id} are too close together to tap on a phone.`);
-          }));
-        }
+      }
+      if(q.graph && list(q.graph.curves).length){
+        const g = q.graph, s = graphScale(g), ts = q.type === 'tap_graph' ? list(q.targets) : [];
+        const inside = pt => pt[0] >= axisMin(g.x) && pt[0] <= g.x.max && pt[1] >= axisMin(g.y) && pt[1] <= g.y.max;
+        if(!(axisMin(g.x) < g.x.max) || !(axisMin(g.y) < g.y.max)) p('an axis min isn’t below its max.');
+        list(g.curves).forEach(c => { if(!list(c.points).every(inside)) p(`curve "${plain(c.label)}" goes outside the axes.`); });
+        ts.forEach(t => { if(!inside(t.at)) p(`point ${t.id} is outside the axes.`); });
+        list(g.marks).forEach(m => { if(!inside(m.at)) p(`marked point ${m.id || at2(m.at)} is outside the axes.`); });
+        if(q.type !== 'tap_graph' && list(q.targets).length) p('only tap_graph questions can have targets; use marks.');
+        /* Values written on an axis must not run into each other. */
+        const vals = axisValues(g, graphPoints({ graph:g, targets:ts }));
+        [['x', 34, 'horizontal'], ['y', 22, 'vertical']].forEach(([k, gap, w]) => {
+          vals[k].forEach(v => { if(v < axisMin(g[k]) || v > g[k].max) p(`the value ${v} is off the ${w} axis.`); });
+          vals[k].slice(1).forEach((v, i) => {
+            if(Math.abs(s[k](v) - s[k](vals[k][i])) < gap) p(`the values ${vals[k][i]} and ${v} on the ${w} axis are too close to read.`);
+          });
+        });
+        /* 270 px: the width of the graph on the narrowest phone we support. */
+        const k = 270 / GRAPH.W;
+        ts.forEach((a, i) => ts.slice(i + 1).forEach(b => {
+          if(Math.abs(s.x(a.at[0]) - s.x(b.at[0])) * k < 44 && Math.abs(s.y(a.at[1]) - s.y(b.at[1])) * k < 44)
+            p(`points ${a.id} and ${b.id} are too close together to tap on a phone.`);
+        }));
       }
       if(q.type === 'commit_compare' && (!q.modelAnswer || !list(q.lookFor).length)) p('needs a model answer and a "look for" list.');
     });

@@ -1029,8 +1029,22 @@ discussion decks get links.
   An axis starts at 0 unless it gives `min` (e.g. `{ label: "Quantity",
   min: 4, max: 14 }`); the engine then marks that axis with a break.
   Use `min` to zoom in when targets would sit too close to tap apart.
-  Every curve point and target must lie within the axes. `?selftest`
-  checks this, and flags any two targets closer than 44 px on a phone.
+- Values on the axes: the engine draws a dashed guide from every target
+  and marked point to both axes and writes its values there. List
+  extra axis values with `ticks`, e.g. `y: { label, max: 10, ticks: [8] }`.
+  Set `values: false` on a graph whose axes have no meaningful numbers
+  (a business-cycle sketch).
+- Marked points: `marks: [{ id: "C", at: [8, 6] }]` draws a labeled dot
+  that is not an answer choice. Every point a prompt names ("you are at
+  point C", "equilibrium E") must be on the graph, as a target or a mark;
+  `id` may be left out for an unnamed point.
+- Any question type may carry a `graph`; outside `tap_graph` it is shown
+  as a figure under the prompt and has `marks` but no `targets`. Give a
+  figure to every question whose prompt uses numbers from a graph in the
+  notes, but never mark the point that is the answer.
+- `?selftest` checks that every curve point, target, mark and tick lies
+  within the axes, that values on an axis don't run into each other, and
+  that no two targets are closer than 44 px on a phone.
 
 ### Question IDs
 

@@ -619,6 +619,7 @@ REVIEW.registerUnit({
       graph: {
         x: { label: "Time", max: 10 },
         y: { label: "Output", max: 10 },
+        values: false,   /* time and output here have no units to show */
         /* One path, drawn as five straight segments. The engine joins them
            into one curve and draws the label once. */
         curves: [

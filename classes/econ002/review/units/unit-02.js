@@ -68,7 +68,8 @@ REVIEW.registerUnit({
         curves: [
           { label: "D",  points: [[0, 10], [20, 0]], style: "solid" },
           { label: "D′", points: [[4, 10], [20, 2]], style: "dashed" }
-        ]
+        ],
+        marks: [{ id: "C", at: [8, 6] }]
       },
       targets: [
         { id: "B", at: [4, 8],
@@ -88,6 +89,14 @@ REVIEW.registerUnit({
       section: "U2-S1.1",
       goals: ["U2-G1"],
       prompt: "The price of gas falls from $8 to $4, and consumers buy 12 gallons a week instead of 4. Two of these statements are correct. Which one is not?",
+      graph: {
+        x: { label: "Quantity (gallons)", max: 20 },
+        y: { label: "Price (per gallon)", max: 10 },
+        curves: [
+          { label: "D",  points: [[0, 10], [20, 0]], style: "solid" }
+        ],
+        marks: [{ at: [4, 8] }, { at: [12, 4] }]
+      },
       statements: [
         { text: "Quantity demanded rose from 4 to 12 gallons, and the demand curve stayed where it was." },
         { text: "Demand rose from 4 to 12 gallons, because consumers bought more gas.", flawed: true },
@@ -121,6 +130,14 @@ REVIEW.registerUnit({
       section: "U2-S1.1",
       goals: ["U2-G1"],
       prompt: "The price of gas rises from $6 to $8, and nothing else changes. Mark what happens to each.",
+      graph: {
+        x: { label: "Quantity (gallons)", max: 20 },
+        y: { label: "Price (per gallon)", max: 10, ticks: [8] },
+        curves: [
+          { label: "D",  points: [[0, 10], [20, 0]], style: "solid" }
+        ],
+        marks: [{ at: [8, 6] }]
+      },
       rows: [
         { label: "Quantity demanded", answer: "down",
           why: "The law of demand: a higher price means consumers want less, 4 gallons instead of 8." },
@@ -186,7 +203,8 @@ REVIEW.registerUnit({
         curves: [
           { label: "D",  points: [[0, 10], [20, 0]], style: "solid" },
           { label: "D′", points: [[4, 10], [20, 2]], style: "solid" }
-        ]
+        ],
+        marks: [{ id: "C", at: [8, 6] }]
       },
       targets: [
         { id: "X", at: [12, 6],
@@ -263,6 +281,14 @@ REVIEW.registerUnit({
       section: "U2-S2",
       goals: ["U2-G2"],
       prompt: "At $4 a gallon, gas companies want to sell 4 gallons; at $6, they want to sell 8. The price rises from $4 to $6, and nothing else changes. What happened?",
+      graph: {
+        x: { label: "Quantity (gallons)", max: 20 },
+        y: { label: "Price (per gallon)", max: 10 },
+        curves: [
+          { label: "S",  points: [[0, 2], [16, 10]], style: "solid" }
+        ],
+        marks: [{ at: [4, 4] }, { at: [8, 6] }]
+      },
       choices: [
         { text: "Quantity supplied rose, but supply did not change", correct: true,
           feedback: "Right. Both points are on the same supply curve; only the price changed." },
@@ -282,6 +308,14 @@ REVIEW.registerUnit({
       section: "U2-S2",
       goals: ["U2-G2"],
       prompt: "The price of gas falls from $7 to $5, and nothing else changes. Mark what happens to each.",
+      graph: {
+        x: { label: "Quantity (gallons)", max: 20 },
+        y: { label: "Price (per gallon)", max: 10, ticks: [5] },
+        curves: [
+          { label: "S",  points: [[0, 2], [16, 10]], style: "solid" }
+        ],
+        marks: [{ at: [10, 7] }]
+      },
       rows: [
         { label: "Quantity supplied", answer: "down",
           why: "The law of supply: at a lower price, gas companies want to sell less, 6 gallons instead of 10." },
@@ -297,6 +331,14 @@ REVIEW.registerUnit({
       section: "U2-S2",
       goals: ["U2-G2"],
       prompt: "Two of these statements about supply are correct. Which one is not?",
+      graph: {
+        x: { label: "Quantity (gallons)", max: 20 },
+        y: { label: "Price (per gallon)", max: 10 },
+        curves: [
+          { label: "S",  points: [[0, 2], [16, 10]], style: "solid" }
+        ],
+        marks: [{ at: [10, 7] }]
+      },
       statements: [
         { text: "At $7, gas companies want to sell 10 gallons. That is one point on the supply curve: a quantity supplied." },
         { text: "When the price of gas rises, supply increases, because sellers want to sell more.", flawed: true },
@@ -337,12 +379,13 @@ REVIEW.registerUnit({
       goals: ["U2-G2", "U2-G3"],
       prompt: "This is the supply graph from the notes' problem set example. You are at point E on S<sub>1</sub>, at a price of $2.50. Wages for oil drillers rise and supply shifts to S<sub>2</sub>. Tap where sellers are at the same price of $2.50.",
       graph: {
-        x: { label: "Quantity (gallons)", max: 11 },
+        x: { label: "Quantity (gallons)", min: 2, max: 12 },
         y: { label: "Price (per gallon)", max: 4 },
         curves: [
-          { label: "S₁", points: [[0, 0.5], [10.8, 3.2]], style: "solid" },
-          { label: "S₂", points: [[0, 1], [10.8, 3.7]], style: "solid" }
-        ]
+          { label: "S₁", points: [[2, 1], [12, 3.5]], style: "solid" },
+          { label: "S₂", points: [[2, 1.5], [10, 3.5]], style: "solid" }
+        ],
+        marks: [{ id: "E", at: [8, 2.5] }]
       },
       targets: [
         { id: "G", at: [6, 2.5],
@@ -418,6 +461,15 @@ REVIEW.registerUnit({
       section: "U2-S3",
       goals: ["U2-G3"],
       prompt: "Better technology lowers the cost of producing gas. Before the price has had time to change, mark what happens to each.",
+      graph: {
+        x: { label: "Quantity (gallons)", max: 20 },
+        y: { label: "Price (per gallon)", max: 10 },
+        curves: [
+          { label: "D",  points: [[0, 10], [20, 0]], style: "solid" },
+          { label: "S",  points: [[0, 2], [16, 10]], style: "solid" }
+        ],
+        marks: [{ id: "E", at: [8, 6] }]
+      },
       rows: [
         { label: "Supply (how much is offered at each price)", answer: "up",
           why: "Lower costs mean gas companies offer more at every price: supply increases, and the curve shifts right." },
@@ -438,6 +490,14 @@ REVIEW.registerUnit({
       section: "U2-S4.1",
       goals: ["U2-G5"],
       prompt: "At the equilibrium price, the amount consumers want to buy {1} the amount firms want to sell. In the gas market from the notes, that happens at a price of ${2}.",
+      graph: {
+        x: { label: "Quantity (gallons)", max: 20, ticks: [4, 8, 12, 16, 20] },
+        y: { label: "Price (per gallon)", max: 10, ticks: [2, 4, 6, 8, 10] },
+        curves: [
+          { label: "D",  points: [[0, 10], [20, 0]], style: "solid" },
+          { label: "S",  points: [[0, 2], [16, 10]], style: "solid" }
+        ]
+      },
       blanks: [
         { accept: ["equals"] },
         { accept: ["6"] }
@@ -484,6 +544,15 @@ REVIEW.registerUnit({
       section: "U2-S4.1",
       goals: ["U2-G4"],
       prompt: "At a price of $8, firms want to sell 12 gallons of gas, but consumers want to buy only 4. How large is the excess supply, in gallons?",
+      graph: {
+        x: { label: "Quantity (gallons)", max: 20 },
+        y: { label: "Price (per gallon)", max: 10 },
+        curves: [
+          { label: "D",  points: [[0, 10], [20, 0]], style: "solid" },
+          { label: "S",  points: [[0, 2], [16, 10]], style: "solid" }
+        ],
+        marks: [{ at: [4, 8] }, { at: [12, 8] }]
+      },
       answer: 8,
       tolerance: 0,
       suffix: " gallons",
@@ -505,6 +574,15 @@ REVIEW.registerUnit({
       section: "U2-S4.1",
       goals: ["U2-G4"],
       prompt: "The price of gas is $8, above the equilibrium price of $6. As the market adjusts, mark what happens to each.",
+      graph: {
+        x: { label: "Quantity (gallons)", max: 20 },
+        y: { label: "Price (per gallon)", max: 10 },
+        curves: [
+          { label: "D",  points: [[0, 10], [20, 0]], style: "solid" },
+          { label: "S",  points: [[0, 2], [16, 10]], style: "solid" }
+        ],
+        marks: [{ at: [4, 8] }, { at: [12, 8] }, { id: "E", at: [8, 6] }]
+      },
       rows: [
         { label: "The price", answer: "down",
           why: "Firms cannot sell everything they produce, so they lower their prices." },
@@ -524,6 +602,15 @@ REVIEW.registerUnit({
       section: "U2-S4.1",
       goals: ["U2-G4"],
       prompt: "The price of gas is $8, and there is a surplus. Two of these statements describe the adjustment correctly. Which one does not?",
+      graph: {
+        x: { label: "Quantity (gallons)", max: 20 },
+        y: { label: "Price (per gallon)", max: 10 },
+        curves: [
+          { label: "D",  points: [[0, 10], [20, 0]], style: "solid" },
+          { label: "S",  points: [[0, 2], [16, 10]], style: "solid" }
+        ],
+        marks: [{ at: [4, 8] }, { at: [12, 8] }, { id: "E", at: [8, 6] }]
+      },
       statements: [
         { text: "Firms cannot sell everything they produce, so they cut their prices." },
         { text: "As the price falls, quantity demanded rises along the same demand curve." },
@@ -538,6 +625,15 @@ REVIEW.registerUnit({
       section: "U2-S4.1",
       goals: ["U2-G5"],
       prompt: "Why is $6 the equilibrium price in the gas market?",
+      graph: {
+        x: { label: "Quantity (gallons)", max: 20 },
+        y: { label: "Price (per gallon)", max: 10 },
+        curves: [
+          { label: "D",  points: [[0, 10], [20, 0]], style: "solid" },
+          { label: "S",  points: [[0, 2], [16, 10]], style: "solid" }
+        ],
+        marks: [{ id: "E", at: [8, 6] }]
+      },
       choices: [
         { text: "At $6, quantity demanded equals quantity supplied (8 gallons), so there is no surplus or shortage to push the price", correct: true,
           feedback: "Right. At any other price there is a gap, and the gap pushes the price toward $6." },
@@ -560,6 +656,15 @@ REVIEW.registerUnit({
       section: "U2-S4.2",
       goals: ["U2-G4"],
       prompt: "At a price of $3, consumers want to buy 14 gallons of gas, but firms want to sell only 2. How large is the excess demand, in gallons?",
+      graph: {
+        x: { label: "Quantity (gallons)", max: 20 },
+        y: { label: "Price (per gallon)", max: 10 },
+        curves: [
+          { label: "D",  points: [[0, 10], [20, 0]], style: "solid" },
+          { label: "S",  points: [[0, 2], [16, 10]], style: "solid" }
+        ],
+        marks: [{ at: [2, 3] }, { at: [14, 3] }]
+      },
       answer: 12,
       tolerance: 0,
       suffix: " gallons",
@@ -581,6 +686,15 @@ REVIEW.registerUnit({
       section: "U2-S4.2",
       goals: ["U2-G4"],
       prompt: "The price of gas is $4, below the equilibrium price of $6. As the market adjusts, mark what happens to each.",
+      graph: {
+        x: { label: "Quantity (gallons)", max: 20 },
+        y: { label: "Price (per gallon)", max: 10 },
+        curves: [
+          { label: "D",  points: [[0, 10], [20, 0]], style: "solid" },
+          { label: "S",  points: [[0, 2], [16, 10]], style: "solid" }
+        ],
+        marks: [{ at: [4, 4] }, { at: [12, 4] }, { id: "E", at: [8, 6] }]
+      },
       rows: [
         { label: "The price", answer: "up",
           why: "Consumers want more than is available, so firms raise their prices." },
@@ -600,6 +714,15 @@ REVIEW.registerUnit({
       section: "U2-S4.2",
       goals: ["U2-G4"],
       prompt: "At $4 there is a shortage of gas. What happens next?",
+      graph: {
+        x: { label: "Quantity (gallons)", max: 20 },
+        y: { label: "Price (per gallon)", max: 10 },
+        curves: [
+          { label: "D",  points: [[0, 10], [20, 0]], style: "solid" },
+          { label: "S",  points: [[0, 2], [16, 10]], style: "solid" }
+        ],
+        marks: [{ at: [4, 4] }, { at: [12, 4] }, { id: "E", at: [8, 6] }]
+      },
       choices: [
         { text: "Firms raise the price; quantity demanded falls and quantity supplied rises until both equal 8 gallons", correct: true,
           feedback: "Right. Both quantities slide along unchanged curves until the shortage is gone." },
@@ -669,6 +792,16 @@ REVIEW.registerUnit({
       section: "U2-S5",
       goals: ["U2-G4", "U2-G6"],
       prompt: "Incomes rise and demand for gas shifts right. At the old price of $6, consumers now want 12 gallons, but firms still sell only 8. How large is the excess demand, in gallons?",
+      graph: {
+        x: { label: "Quantity (gallons)", max: 20 },
+        y: { label: "Price (per gallon)", max: 10 },
+        curves: [
+          { label: "D",  points: [[0, 10], [20, 0]], style: "dashed" },
+          { label: "S",  points: [[0, 2], [16, 10]], style: "solid" },
+          { label: "D′", points: [[4, 10], [20, 2]], style: "solid" }
+        ],
+        marks: [{ id: "E", at: [8, 6] }, { at: [12, 6] }]
+      },
       answer: 4,
       tolerance: 0,
       suffix: " gallons",
@@ -742,6 +875,16 @@ REVIEW.registerUnit({
       section: "U2-S5",
       goals: ["U2-G4", "U2-G6"],
       prompt: "Incomes rise. Explain, step by step, how the gas market gets from its old equilibrium ($6, 8 gallons) to its new one ($7, 10 gallons).",
+      graph: {
+        x: { label: "Quantity (gallons)", max: 20 },
+        y: { label: "Price (per gallon)", max: 10 },
+        curves: [
+          { label: "D",  points: [[0, 10], [20, 0]], style: "dashed" },
+          { label: "S",  points: [[0, 2], [16, 10]], style: "solid" },
+          { label: "D′", points: [[4, 10], [20, 2]], style: "solid" }
+        ],
+        marks: [{ id: "E", at: [8, 6] }, { id: "N", at: [10, 7] }]
+      },
       modelAnswer: "Higher incomes mean consumers want more gas at every price, so demand shifts right. At the old price of $6, consumers now want 12 gallons but firms still sell 8: there is excess demand of 4 gallons. Firms raise the price. As the price rises, quantity supplied rises along the supply curve and quantity demanded falls along the new demand curve, until they are equal at $7 and 10 gallons.",
       lookFor: [
         "Demand shifts right because consumers want more at every price.",
