@@ -902,7 +902,11 @@ section before changing anything in `/classes/econ002/review/`.
 
 - **Since last class.** The student picks a unit (default: the newest
   live unit), ticks the notes sections covered in the last lecture, and
-  answers up to 10 questions (about 10–15 minutes).
+  answers up to 10 questions (about 10–15 minutes). After "Start", a
+  "Before you start: review your notes" screen lists the ticked notes
+  sections (cited as text; the notes are on Canvas) and asks the student
+  to reread them; "I’m ready. Start" begins the questions and "Change
+  sections" goes back. Exam review has no such screen.
 - **Exam review.** The student ticks whole units, or opens a unit to
   tick single sections, and picks a length: 10, 20 or 30 questions
   (about 10–15, 20–30 or 30–45 minutes).

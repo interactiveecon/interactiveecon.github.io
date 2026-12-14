@@ -1,393 +1,209 @@
-const ITEM_BANK = [
-  // -------------------------
-  // INCLUDED (IN): domestic final production; investment; inventories; gov purchases; exports; market services
-  // -------------------------
-  {
-    id: "in1", bucket: "IN", value: 18,
-    title: "New car produced in U.S.",
-    desc: "A U.S. factory produces $18m worth of new cars this year.",
-    explain: "New final goods produced domestically this year are included in GDP."
-  },
-  {
-    id: "in2", bucket: "IN", value: 9,
-    title: "Haircuts in U.S.",
-    desc: "Barbers provide $9m of haircut services in the U.S. this year.",
-    explain: "Market services produced domestically are included in GDP."
-  },
-  {
-    id: "in3", bucket: "IN", value: 22,
-    title: "New factory built in U.S.",
-    desc: "A firm builds a new factory in the U.S. worth $22m this year.",
-    explain: "New capital goods (investment) produced domestically are included."
-  },
-  {
-    id: "in4", bucket: "IN", value: 16,
-    title: "New home construction",
-    desc: "Builders construct new homes worth $16m in the U.S. this year.",
-    explain: "New residential construction is investment and is included."
-  },
-  {
-    id: "in5", bucket: "IN", value: 14,
-    title: "Government purchases road services",
-    desc: "The government pays $14m to build/repair roads (a purchase of services).",
-    explain: "Government purchases of goods/services are included (not transfers)."
-  },
-  {
-    id: "in6", bucket: "IN", value: 12,
-    title: "Exports produced in U.S.",
-    desc: "A U.S. firm produces $12m of goods in the U.S. that are sold abroad (exports).",
-    explain: "Exports are domestically produced and included in GDP."
-  },
-  {
-    id: "in7", bucket: "IN", value: 10,
-    title: "Inventories rise",
-    desc: "A firm produces $10m of goods this year that remain unsold and add to inventories.",
-    explain: "Inventory investment counts as part of investment and is included."
-  },
-  {
-    id: "in8", bucket: "IN", value: 7,
-    title: "Banking service fees",
-    desc: "Banks charge $7m in service fees for account services in the U.S.",
-    explain: "Fees for financial services are production and included (asset trades are excluded)."
-  },
-  {
-    id: "in9", bucket: "IN", value: 6,
-    title: "Realtor commission on a home sale",
-    desc: "A realtor earns $6m in commissions helping sell homes this year.",
-    explain: "The commission is a current service and is included even if the home is used."
-  },
-  {
-    id: "in10", bucket: "IN", value: 11,
-    title: "Public school services",
-    desc: "Public schools provide $11m worth of educational services (measured by costs).",
-    explain: "Government-provided services are included (valued by cost)."
-  },
-  {
-    id: "in11", bucket: "IN", value: 8,
-    title: "Restaurant meals",
-    desc: "Restaurants produce $8m of meal services in the U.S. this year.",
-    explain: "Market services produced domestically are included."
-  },
-  {
-    id: "in12", bucket: "IN", value: 13,
-    title: "New software purchased by firms",
-    desc: "Firms purchase $13m of newly produced software as an investment good.",
-    explain: "Newly produced investment goods are included."
-  },
-  {
-    id: "in13", bucket: "IN", value: 9,
-    title: "New machines purchased by a firm",
-    desc: "A firm buys $9m of newly produced machinery made in the U.S.",
-    explain: "New capital goods are investment and included in GDP."
-  },
-  {
-    id: "in14", bucket: "IN", value: 10,
-    title: "Doctor visits",
-    desc: "Clinics provide $10m of medical services in the U.S. this year.",
-    explain: "Market services produced domestically are included in GDP."
-  },
-  {
-    id: "in15", bucket: "IN", value: 6,
-    title: "Movie theater services",
-    desc: "Movie theaters provide $6m of entertainment services in the U.S.",
-    explain: "Market services produced domestically are included."
-  },
-  {
-    id: "in16", bucket: "IN", value: 8,
-    title: "Childcare services",
-    desc: "Licensed childcare centers provide $8m of childcare services in the U.S.",
-    explain: "Market services produced domestically are included."
-  },
-  {
-    id: "in17", bucket: "IN", value: 7,
-    title: "New laptops produced in U.S.",
-    desc: "A U.S. plant produces $7m of new laptops purchased by households.",
-    explain: "New final goods produced domestically are included."
-  },
-  {
-    id: "in18", bucket: "IN", value: 5,
-    title: "Exported consulting services",
-    desc: "A U.S. consulting firm provides $5m of services to a foreign client.",
-    explain: "Exports of domestically produced services are included in GDP."
-  },
-  {
-    id: "in19", bucket: "IN", value: 6,
-    title: "Government buys new computers",
-    desc: "The government buys $6m of new computers produced in the U.S.",
-    explain: "Government purchases of goods/services are included."
-  },
-  {
-    id: "in20", bucket: "IN", value: 7,
-    title: "New roads and bridges constructed",
-    desc: "Construction firms produce $7m of infrastructure services for the government.",
-    explain: "Government purchases of current production are included."
-  },
-  {
-    id: "in21", bucket: "IN", value: 4,
-    title: "Auto repair services",
-    desc: "Mechanics provide $4m of auto repair services in the U.S.",
-    explain: "Services are current production and included in GDP."
-  },
-  {
-    id: "in22", bucket: "IN", value: 5,
-    title: "Hotel lodging services",
-    desc: "Hotels provide $5m of lodging services in the U.S. this year.",
-    explain: "Market services produced domestically are included."
-  },
+// data.js — What Counts in GDP?
+//
+// Each item:
+//   id       — permanent key
+//   title    — short name shown on the item card
+//   desc     — one-sentence description
+//   counted  — true if it is counted in this year's U.S. GDP
+//   rule     — the rule that decides it (one of the seven keys in RULES)
+//   hint     — feedback when Q1 (counted or not?) is answered wrong
+//   takeaway — the one-sentence lesson, shown after Q2 is answered right
+//
+// Every rule comes from the Unit 3 notes (Section 1: what counts;
+// Section 4: what GDP misses).
 
-  // -------------------------
-  // INTERMEDIATE (INT): intermediate inputs excluded to avoid double counting
-  // -------------------------
-  {
-    id: "int1", bucket: "INT", value: 9,
-    title: "Steel sold to car maker",
-    desc: "A steel producer sells $9m of steel to a car maker to build cars.",
-    explain: "Intermediate goods are excluded to avoid double counting in the final car value."
-  },
-  {
-    id: "int2", bucket: "INT", value: 6,
-    title: "Flour sold to bakery",
-    desc: "A mill sells $6m of flour to a bakery to bake bread.",
-    explain: "Intermediate input—its value is counted in the final bread."
-  },
-  {
-    id: "int3", bucket: "INT", value: 5,
-    title: "Chips sold to electronics firm",
-    desc: "A chip maker sells $5m of chips to an electronics company for final devices.",
-    explain: "Intermediate input excluded; final device value includes it."
-  },
-  {
-    id: "int4", bucket: "INT", value: 7,
-    title: "Wholesale goods bought for resale",
-    desc: "A retailer buys $7m of goods from a wholesaler to resell to consumers.",
-    explain: "To avoid double counting, GDP focuses on value added; the final sale captures the chain."
-  },
-  {
-    id: "int5", bucket: "INT", value: 4,
-    title: "Packaging sold to beverage company",
-    desc: "A packaging firm sells $4m of bottles to a beverage company.",
-    explain: "Intermediate input excluded to avoid double counting."
-  },
-  {
-    id: "int6", bucket: "INT", value: 6,
-    title: "Fabric sold to clothing manufacturer",
-    desc: "A textile firm sells $6m of fabric to a clothing manufacturer.",
-    explain: "Intermediate input excluded; value shows up in the final clothing."
-  },
-  {
-    id: "int7", bucket: "INT", value: 5,
-    title: "Electricity used in production",
-    desc: "A manufacturer buys $5m of electricity as an input to produce final goods.",
-    explain: "This is an intermediate input; GDP counts value added rather than double counting inputs."
-  },
-  {
-    id: "int8", bucket: "INT", value: 4,
-    title: "Business buys raw lumber for furniture",
-    desc: "A furniture maker buys $4m of lumber as an input to produce furniture.",
-    explain: "Intermediate input excluded to avoid double counting."
-  },
-  {
-    id: "int9", bucket: "INT", value: 3,
-    title: "Coffee beans sold to a café",
-    desc: "A supplier sells $3m of coffee beans to cafés to make drinks for customers.",
-    explain: "Beans are intermediate; the final drink’s value is what counts."
-  },
-  {
-    id: "int10", bucket: "INT", value: 5,
-    title: "Parts sold to an auto repair shop",
-    desc: "A parts supplier sells $5m of parts to repair shops to fix customers’ cars.",
-    explain: "Parts are intermediate; the repair service to the customer is the final output."
-  },
+(function (root) {
+  'use strict';
 
-  // -------------------------
-  // TRANSFERS / FINANCIAL (TF): not payment for current production
-  // -------------------------
-  {
-    id: "tf1", bucket: "TF", value: 10,
-    title: "Unemployment benefits",
-    desc: "The government pays $10m in unemployment benefits.",
-    explain: "Transfers are not payments for current production, so excluded."
-  },
-  {
-    id: "tf2", bucket: "TF", value: 8,
-    title: "Social Security payments",
-    desc: "The government pays $8m in Social Security benefits.",
-    explain: "Transfer payment—not tied to current production."
-  },
-  {
-    id: "tf3", bucket: "TF", value: 15,
-    title: "Stock purchase",
-    desc: "Households buy $15m of existing shares on the stock market.",
-    explain: "Buying existing financial assets is not production—excluded."
-  },
-  {
-    id: "tf4", bucket: "TF", value: 12,
-    title: "Bond purchase",
-    desc: "Households buy $12m of government bonds.",
-    explain: "Financial transactions are not production of goods/services—excluded."
-  },
-  {
-    id: "tf5", bucket: "TF", value: 9,
-    title: "Capital gains",
-    desc: "Investors realize $9m in capital gains from rising stock prices.",
-    explain: "Capital gains reflect asset price changes, not current production."
-  },
-  {
-    id: "tf6", bucket: "TF", value: 6,
-    title: "Charitable donation",
-    desc: "Households donate $6m to a charity (a transfer).",
-    explain: "Donations/transfers are not payments for current production."
-  },
-  {
-    id: "tf7", bucket: "TF", value: 5,
-    title: "Student loan repayment (principal)",
-    desc: "Borrowers repay $5m of student loan principal to lenders.",
-    explain: "Repaying loan principal is a financial transaction, not production."
-  },
-  {
-    id: "tf8", bucket: "TF", value: 7,
-    title: "Insurance payout after a storm",
-    desc: "An insurer pays $7m in claims after storm damage.",
-    explain: "Insurance claim payments are transfers, not new production."
-  },
-  {
-    id: "tf9", bucket: "TF", value: 4,
-    title: "Inheritance transfer",
-    desc: "A household receives $4m as an inheritance.",
-    explain: "Inheritance is a transfer of wealth, not current production."
-  },
-  {
-    id: "tf10", bucket: "TF", value: 6,
-    title: "Government stimulus checks",
-    desc: "The government sends $6m in stimulus checks to households.",
-    explain: "Stimulus checks are transfers, not purchases of goods/services."
-  },
-  {
-    id: "tf11", bucket: "TF", value: 8,
-    title: "Household buys cryptocurrency",
-    desc: "Households buy $8m of cryptocurrency on an exchange.",
-    explain: "Buying financial assets is not production of goods/services."
-  },
-  {
-    id: "tf12", bucket: "TF", value: 3,
-    title: "Paying property taxes",
-    desc: "Households pay $3m in property taxes to the government.",
-    explain: "Taxes are not purchases of current goods/services by households."
-  },
+  // Q2 choices, in the fixed order shown. `fb` is the feedback for a wrong tap.
+  const RULES = {
+    final: {
+      counted: true,
+      text: 'It is a new final good or service produced this year',
+      fb: 'A final good is bought by its final user, not used up making something else. Is that what happens here? And was it produced this year?'
+    },
+    fee: {
+      counted: true,
+      text: 'It is a fee or commission: a new service produced this year',
+      fb: 'A fee or commission pays for a service, such as an agent’s or a broker’s work. Is someone being paid for a service here?'
+    },
+    intermediate: {
+      counted: false,
+      text: 'It is an intermediate good: its value is already in the final good',
+      fb: 'An intermediate good is bought by a firm to use in making something else. Who is the buyer here, and what do they do with it?'
+    },
+    used: {
+      counted: false,
+      text: 'It is a used good: it was counted in the year it was made',
+      fb: 'A used good was made in an earlier year. Was this made in an earlier year?'
+    },
+    paper: {
+      counted: false,
+      text: 'It is a paper asset: money changes hands but nothing new is produced',
+      fb: 'A paper asset is a stock or a bond. Is a stock or bond changing hands here?'
+    },
+    transfer: {
+      counted: false,
+      text: 'It is a transfer payment: nothing is bought in return',
+      fb: 'A transfer payment is money paid with no good or service in return, such as Social Security. Is that what happens here?'
+    },
+    nonmarket: {
+      counted: false,
+      text: 'It is nonmarket activity: nothing is sold',
+      fb: 'Nonmarket activity is work people do for themselves, with no sale. Is anything sold here?'
+    }
+  };
 
-  // -------------------------
-  // USED / NON-MARKET (USED): used goods and non-market household production
-  // -------------------------
-  {
-    id: "u1", bucket: "USED", value: 20,
-    title: "Sale of an existing home",
-    desc: "An existing home is sold for $20m this year.",
-    explain: "Used assets are not current production; the home sale itself is excluded."
-  },
-  {
-    id: "u2", bucket: "USED", value: 7,
-    title: "Used car sale",
-    desc: "A used car is sold for $7m this year.",
-    explain: "Used goods sales are excluded (no new production)."
-  },
-  {
-    id: "u3", bucket: "USED", value: 5,
-    title: "Home-cooked meals at home",
-    desc: "Households cook meals at home valued at $5m (imputed).",
-    explain: "Non-market household production is generally excluded from GDP."
-  },
-  {
-    id: "u4", bucket: "USED", value: 6,
-    title: "Do-it-yourself home repairs",
-    desc: "Homeowners perform their own repairs valued at $6m (imputed).",
-    explain: "Non-market household production is excluded."
-  },
-  {
-    id: "u5", bucket: "USED", value: 4,
-    title: "Used furniture sale",
-    desc: "Used furniture is sold for $4m this year.",
-    explain: "Used goods are not current production; the sale is excluded."
-  },
-  {
-    id: "u6", bucket: "USED", value: 3,
-    title: "Used textbook sale",
-    desc: "Students resell used textbooks for $3m this year.",
-    explain: "Used goods sales are excluded from GDP."
-  },
-  {
-    id: "u7", bucket: "USED", value: 5,
-    title: "Selling a used smartphone",
-    desc: "Households resell used smartphones for $5m this year.",
-    explain: "Resale of used goods is excluded (no new production)."
-  },
-  {
-    id: "u8", bucket: "USED", value: 2,
-    title: "Home childcare by a parent",
-    desc: "A parent provides childcare at home valued at $2m (imputed).",
-    explain: "Non-market household services are generally excluded."
-  },
-  {
-    id: "u9", bucket: "USED", value: 3,
-    title: "Volunteer work valued (imputed)",
-    desc: "Volunteers provide services valued at $3m (imputed).",
-    explain: "Unpaid volunteer work is generally excluded from GDP."
-  },
+  const ITEMS = [
+    // ── Counted: new final goods and services ──────────────────────────
+    { id: 'c1', title: 'A new car',
+      desc: 'A factory in Ohio builds a new car this year, and a family buys it.',
+      counted: true, rule: 'final',
+      hint: 'Was the car newly produced this year? Who uses it?',
+      takeaway: 'A new final good produced in the U.S. this year is counted in GDP.' },
+    { id: 'c2', title: 'A haircut',
+      desc: 'You pay a barber in Texas for a haircut.',
+      counted: true, rule: 'final',
+      hint: 'GDP counts services as well as goods. Was a new service produced?',
+      takeaway: 'Services produced this year count in GDP, just like goods.' },
+    { id: 'c3', title: 'Flour for home baking',
+      desc: 'A family buys a bag of flour to bake cookies at home.',
+      counted: true, rule: 'final',
+      hint: 'Who is the final user of the flour here: a firm or the family?',
+      takeaway: 'The same good can be intermediate for one buyer and final for another. Here the family is the final user, so the flour is a final good.' },
+    { id: 'c4', title: 'New tires for your car',
+      desc: 'A driver buys four new tires at a tire shop for her own car.',
+      counted: true, rule: 'final',
+      hint: 'Is the driver a firm that uses the tires to make something to sell?',
+      takeaway: 'Bought by the driver for her own use, the tires are a final good. Sold to a car maker, the same tires would be intermediate.' },
+    { id: 'c5', title: 'A newly built house',
+      desc: 'A builder finishes a new house this year, and a family buys it.',
+      counted: true, rule: 'final',
+      hint: 'Was the house newly produced this year?',
+      takeaway: 'A new house is new production this year, so it counts in GDP.' },
+    { id: 'c6', title: 'Private university tuition',
+      desc: 'A student pays tuition to a private university.',
+      counted: true, rule: 'final',
+      hint: 'What does the tuition pay for? Is that a newly produced service?',
+      takeaway: 'Tuition pays for a service produced this year, education, so it counts.' },
+    { id: 'c7', title: 'A new oven for a bakery',
+      desc: 'A bakery buys a newly built oven.',
+      counted: true, rule: 'final',
+      hint: 'The bakery will use the oven for years. Is the oven used up inside the bread, like flour is?',
+      takeaway: 'New equipment is a final good: it is not used up in one product. It counts in GDP when it is produced.' },
+    { id: 'c8', title: 'Repaving a road',
+      desc: 'A city pays a construction company to repave a road.',
+      counted: true, rule: 'final',
+      hint: 'Is the city buying a newly produced service?',
+      takeaway: 'Government purchases of goods and services are new production and count in GDP.' },
+    { id: 'c9', title: 'A tractor sold to Canada',
+      desc: 'A factory in Iowa builds a tractor this year and sells it to a farmer in Canada.',
+      counted: true, rule: 'final',
+      hint: 'Where was the tractor produced? Does it matter where the buyer lives?',
+      takeaway: 'GDP counts production inside the U.S., whoever buys it.' },
 
-  // -------------------------
-  // IMPORTS (IMP): produced abroad, excluded from U.S. GDP
-  // -------------------------
-  {
-    id: "imp1", bucket: "IMP", value: 12,
-    title: "Imported cars purchased in U.S.",
-    desc: "U.S. households buy $12m of cars produced abroad.",
-    explain: "Production occurred abroad, so it is not included in U.S. GDP (it enters as imports in net exports)."
-  },
-  {
-    id: "imp2", bucket: "IMP", value: 8,
-    title: "Imported phones purchased in U.S.",
-    desc: "U.S. households buy $8m of phones produced abroad.",
-    explain: "Not domestic production → excluded from U.S. GDP."
-  },
-  {
-    id: "imp3", bucket: "IMP", value: 6,
-    title: "Imported wine purchased in U.S.",
-    desc: "U.S. households buy $6m of wine produced abroad.",
-    explain: "Production is abroad → excluded from U.S. GDP."
-  },
-  {
-    id: "imp4", bucket: "IMP", value: 7,
-    title: "Imported clothing purchased in U.S.",
-    desc: "U.S. households buy $7m of clothing produced abroad.",
-    explain: "Imports are produced abroad, so excluded from U.S. GDP."
-  },
-  {
-    id: "imp5", bucket: "IMP", value: 5,
-    title: "Imported furniture purchased in U.S.",
-    desc: "U.S. households buy $5m of furniture produced abroad.",
-    explain: "Imports are not domestic production, so excluded from U.S. GDP."
-  },
-  {
-    id: "imp6", bucket: "IMP", value: 9,
-    title: "Imported machine purchased by a firm",
-    desc: "A U.S. firm buys a $9m machine that was produced abroad.",
-    explain: "Even if it is investment, if produced abroad it is not part of U.S. GDP."
-  },
-  {
-    id: "imp7", bucket: "IMP", value: 6,
-    title: "Imported intermediate input purchased by a firm",
-    desc: "A U.S. firm buys $6m of imported components used to make final goods.",
-    explain: "The imported input is produced abroad; U.S. GDP counts domestic value added, not foreign production."
-  },
-  {
-    id: "imp8", bucket: "IMP", value: 4,
-    title: "Imported oil purchased in U.S.",
-    desc: "Firms buy $4m of oil produced abroad.",
-    explain: "The oil is produced abroad, so excluded from U.S. GDP."
-  },
-  {
-    id: "imp9", bucket: "IMP", value: 5,
-    title: "Imported medical equipment purchased by hospitals",
-    desc: "Hospitals buy $5m of equipment produced abroad.",
-    explain: "The equipment is produced abroad, so it is not part of U.S. GDP."
-  }
-];
+    // ── Counted: fees and commissions ──────────────────────────────────
+    { id: 'f1', title: 'A real estate agent’s commission',
+      desc: 'An agent earns a $9,000 commission selling a house that was built in 1995.',
+      counted: true, rule: 'fee',
+      hint: 'The house is old, but is the agent’s work this year new?',
+      takeaway: 'The old house is not counted again, but the agent’s commission pays for a new service, so it counts.' },
+    { id: 'f2', title: 'A stockbroker’s fee',
+      desc: 'A broker charges you a $20 fee to buy shares of stock for you.',
+      counted: true, rule: 'fee',
+      hint: 'The shares are a paper asset, but is the broker’s service new?',
+      takeaway: 'The stock is a paper asset, but the broker’s fee pays for a new service, so it counts.' },
+    { id: 'f3', title: 'An auction house fee',
+      desc: 'An auction house charges a seller a $300 fee to sell an old painting.',
+      counted: true, rule: 'fee',
+      hint: 'The painting is old, but did the auction house do new work this year?',
+      takeaway: 'The painting was counted when it was made. The auction house’s fee pays for a new service, so it counts.' },
+
+    // ── Not counted: intermediate goods ────────────────────────────────
+    { id: 'i1', title: 'Flour for a bakery',
+      desc: 'A mill sells flour to a bakery, which uses it to bake bread to sell.',
+      counted: false, rule: 'intermediate',
+      hint: 'Where does the value of the flour end up? Would counting the flour and the bread count it twice?',
+      takeaway: 'The flour’s value is already in the price of the bread, so counting it again would be double counting.' },
+    { id: 'i2', title: 'Tires for an auto plant',
+      desc: 'A tire company sells tires to an auto plant, which puts them on new cars.',
+      counted: false, rule: 'intermediate',
+      hint: 'Where does the value of the tires end up?',
+      takeaway: 'The tires’ value is already in the price of the new cars, so they are not counted separately.' },
+    { id: 'i3', title: 'Boards for a furniture factory',
+      desc: 'A lumber mill sells boards to a factory that makes tables.',
+      counted: false, rule: 'intermediate',
+      hint: 'Where does the value of the boards end up?',
+      takeaway: 'The boards are an input. Their value is already in the price of the tables.' },
+    { id: 'i4', title: 'Coffee beans for a café',
+      desc: 'A café buys coffee beans to brew the drinks it sells.',
+      counted: false, rule: 'intermediate',
+      hint: 'The café sells drinks, not beans. Where does the value of the beans end up?',
+      takeaway: 'The beans’ value is in the price of the drinks the café sells, so the beans are not counted separately.' },
+
+    // ── Not counted: used goods ────────────────────────────────────────
+    { id: 'u1', title: 'A used car',
+      desc: 'You buy a used car from your neighbor.',
+      counted: false, rule: 'used',
+      hint: 'When was the car produced? Was it already counted then?',
+      takeaway: 'The car was counted in the year it was made. Counting it again would be double counting.' },
+    { id: 'u2', title: 'An older house',
+      desc: 'A family buys a house that was built in 1995.',
+      counted: false, rule: 'used',
+      hint: 'When was the house produced?',
+      takeaway: 'The house was counted in 1995. Only the agent’s commission, if there is one, is new production.' },
+    { id: 'u3', title: 'A used textbook',
+      desc: 'A student sells last year’s textbook to another student.',
+      counted: false, rule: 'used',
+      hint: 'When was the book produced?',
+      takeaway: 'The book was counted when it was printed. Reselling it produces nothing new.' },
+
+    // ── Not counted: paper assets ──────────────────────────────────────
+    { id: 'p1', title: 'Shares of stock',
+      desc: 'An investor buys shares of stock in a technology company.',
+      counted: false, rule: 'paper',
+      hint: 'Is anything newly produced when shares change hands?',
+      takeaway: 'A share is a paper asset. Ownership changes hands, but nothing new is produced.' },
+    { id: 'p2', title: 'A government bond',
+      desc: 'A family buys a government bond.',
+      counted: false, rule: 'paper',
+      hint: 'Is anything newly produced when a bond is bought?',
+      takeaway: 'A bond is a paper asset. Money is exchanged, but no good or service is produced.' },
+    { id: 'p3', title: 'Shares in a company building a factory',
+      desc: 'You buy shares in a company that is building a new factory.',
+      counted: false, rule: 'paper',
+      hint: 'Are you buying the factory, or a piece of paper?',
+      takeaway: 'Your shares are a paper asset. The factory will count in GDP when it is built, but buying the shares does not.' },
+
+    // ── Not counted: transfer payments ─────────────────────────────────
+    { id: 't1', title: 'A Social Security check',
+      desc: 'A retiree receives her monthly Social Security check.',
+      counted: false, rule: 'transfer',
+      hint: 'What does the government get in return for the check?',
+      takeaway: 'Social Security is a transfer payment: no good or service is bought, so it is not counted.' },
+    { id: 't2', title: 'Unemployment insurance',
+      desc: 'A laid-off worker receives an unemployment insurance payment.',
+      counted: false, rule: 'transfer',
+      hint: 'What does the government get in return for the payment?',
+      takeaway: 'Unemployment insurance is a transfer payment: nothing is produced in exchange, so it is not counted.' },
+
+    // ── Not counted: nonmarket activity ────────────────────────────────
+    { id: 'n1', title: 'Caring for your own children',
+      desc: 'A parent stays home to care for their own children.',
+      counted: false, rule: 'nonmarket',
+      hint: 'Is anyone paid? Is anything sold?',
+      takeaway: 'Care at home is valuable, but nothing is sold, so GDP does not count it. Paid childcare at a daycare would count.' },
+    { id: 'n2', title: 'Cleaning your own apartment',
+      desc: 'You clean your own apartment instead of hiring a cleaner.',
+      counted: false, rule: 'nonmarket',
+      hint: 'Is anyone paid for the cleaning?',
+      takeaway: 'Housework you do yourself is not sold, so GDP does not count it, even though the same cleaning gets done.' },
+    { id: 'n3', title: 'Painting your own house',
+      desc: 'A homeowner spends a weekend painting his own house.',
+      counted: false, rule: 'nonmarket',
+      hint: 'Is anyone paid for the painting?',
+      takeaway: 'Work people do for themselves is not counted. Hiring a painter would count.' }
+  ];
+
+  root.GDP_DATA = { RULES, ITEMS };
+})(typeof window !== 'undefined' ? window : globalThis);

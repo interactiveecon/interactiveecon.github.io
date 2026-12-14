@@ -704,7 +704,7 @@ function show(to, moveFocus){
   if((to.name === 'session' || to.name === 'report') && !s) to = { name:'home' };
   screen = to;
   const view = ({
-    home:homeScreen, since:sinceScreen, exam:examScreen,
+    home:homeScreen, since:sinceScreen, notes:notesScreen, exam:examScreen,
     session:() => questionScreen(s), report:() => reportScreen(s)
   })[to.name]();
   mountView(view, moveFocus);
@@ -783,7 +783,7 @@ function sinceScreen(){
   if(!catalog.units.length) return homeScreen();
   const st = sinceSetup = sinceSetup || { unit:catalog.units[catalog.units.length - 1].unit, ticked:new Set() };
   const $list = el('fieldset', {}), $count = el('span', { class:'small', role:'status' });
-  const start = startButton(() => startSession('since', buildSession(catalog, [...st.ticked], SINCE_MAX)));
+  const start = startButton(() => go({ name:'notes' }));
   function update(){
     start.disabled = !st.ticked.size;
     $count.textContent = countText(availableCount(catalog, [...st.ticked]), SINCE_MAX);
@@ -803,6 +803,26 @@ function sinceScreen(){
     el('h2', {}, 'Since last class'),
     el('div', { class:'card' }, el('label', { class:'field-label', for:id }, 'Unit'), pick, $list),
     el('div', { class:'actions' }, start, $count));
+}
+
+/* Since last class: before the questions, a reminder to reread the notes
+   sections the student ticked. Back returns to the ticked sections. */
+function notesScreen(){
+  const st = sinceSetup;
+  const u = st && catalog.units.find(x => x.unit === st.unit);
+  const picked = u ? catalog.of(u).filter(s => st.ticked.has(s.id)) : [];
+  if(!picked.length) return sinceScreen();
+  return el('div', { class:'screen' },
+    el('h2', {}, 'Before you start: review your notes'),
+    el('div', { class:'card' },
+      el('p', {}, 'The questions work best right after you look over your lecture notes. Take a few minutes to reread these sections first:'),
+      el('ul', { class:'res-list' }, picked.map(s => el('li', { rich:notesRef(s) }))),
+      el('p', { class:'small' }, 'The lecture notes are on Canvas.')),
+    el('div', { class:'actions' },
+      el('button', { type:'button', class:'primary-btn big',
+        on:{ click:() => startSession('since', buildSession(catalog, [...st.ticked], SINCE_MAX)) } },
+        'I’m ready. Start'),
+      el('button', { type:'button', class:'link-btn', on:{ click:() => history.back() } }, 'Change sections')));
 }
 
 function examScreen(){

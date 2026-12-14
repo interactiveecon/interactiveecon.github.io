@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Which Component? C, I, G or NX — ECON 002</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/style.css">
+
+  <style>
+    /* ── Design tokens (CLAUDE.md; overrides the lighter values in style.css) ── */
+    :root{
+      --font-sans:"Inter",ui-sans-serif,system-ui,-apple-system,sans-serif;
+      --font-serif:"Source Serif 4",ui-serif,Georgia,serif;
+      --paper:#f6f2ea;
+      --panel:#ffffff;
+      --ink:#1f2937;
+      --ink-2:#374151;
+      --muted:#596878;
+      --line:#e7dfd2;
+      --line-2:#d9cfbf;
+      --accent:#2f5d7c;
+      --good:#155c38;
+      --bad:#b42318;
+      --amber:#8c4800;
+      --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+      --shadow:0 1px 2px rgba(17,24,39,.06),
+               0 10px 24px rgba(17,24,39,.06);
+    }
+
+    /* ── Skip link (WCAG 2.4.1) ─────────────────────────────── */
+    .skip-link{position:absolute;top:-100%;left:0;padding:8px 16px;
+      background:var(--accent);color:#fff;font-weight:700;
+      text-decoration:none;border-radius:0 0 8px 0;z-index:999;}
+    .skip-link:focus{top:0;}
+
+    /* ── Visually hidden / AT-readable (WCAG 1.1.1) ─────────── */
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;
+      margin:-1px;overflow:hidden;clip:rect(0,0,0,0);
+      white-space:nowrap;border:0;}
+
+    /* ── Focus indicator (WCAG 2.4.7) ───────────────────────── */
+    :focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
+    button:focus-visible{border-radius:10px;}
+
+    /* ── Reduced motion (WCAG 2.3.3 / good practice) ────────── */
+    @media(prefers-reduced-motion:reduce){
+      *,*::before,*::after{
+        animation-duration:.01ms!important;
+        transition-duration:.01ms!important;}}
+
+    /* ── Page frame ─────────────────────────────────────────── */
+    .header-inner{ grid-template-columns: 1fr; }
+    .stack{ display:grid; gap:14px; margin-top:14px; }
+    /* 44px tap targets for the shared header links */
+    .skip-link{ min-height:44px; display:inline-flex; align-items:center; }
+    .crumb-link{ display:inline-flex; align-items:center; min-height:44px; }
+    .crumbbar{ margin: 0 0 4px; }
+    .howto summary{ min-height:44px; display:flex; align-items:center; }
+    .howto{ padding-top: 0; padding-bottom: 0; }
+    .howto[open]{ padding-bottom: 10px; }
+    .howto-body{ margin-top: 0; }
+
+    /* ── Lab layout: one column, phone first ────────────────── */
+    .lab{ display:grid; grid-template-columns: minmax(0,1fr); gap: 12px;
+      max-width: 720px; }
+
+    .btn{ min-height:44px; font-family:var(--font-sans); font-size:0.875rem; }
+    .toolbar{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+    .why-btn{ padding: 6px 14px; }
+
+    /* ── Purchase card ──────────────────────────────────────── */
+    .box{
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(246,242,234,0.35);
+      padding: 12px;
+    }
+    .purchase-label{ font-size:0.6875rem; font-weight:800; color:var(--muted);
+      text-transform:uppercase; letter-spacing:.08em; margin: 0 0 4px; }
+    .purchaseDesc{
+      margin: 0; color: var(--ink);
+      font-size: 1rem; line-height: 1.45; font-weight: 600;
+    }
+
+    /* ── Chain ──────────────────────────────────────────────── */
+    .chain-label{ font-size:0.6875rem; font-weight:800; color:var(--muted);
+      text-transform:uppercase; letter-spacing:.08em; margin-bottom:6px; }
+    .chain{
+      font-family: var(--mono);
+      font-size: 0.875rem;
+      line-height: 1.6;
+      color: var(--ink);
+      background: var(--panel);
+      border: 1.5px solid var(--line-2);
+      border-radius: 14px;
+      padding: 8px 12px;
+      overflow-wrap: anywhere;
+    }
+    /* Keep "C↑ $30,000" and similar links on one line; only the opening
+       phrase (who is buying) may wrap. */
+    .chain .link + .arrow + .link{ white-space: nowrap; }
+    .chain.empty{ color: var(--muted); font-style: italic; font-family: var(--font-sans); }
+    .chain .arrow{ color: var(--muted); }
+
+    /* ── Question ───────────────────────────────────────────── */
+    .qHeading{
+      margin: 0; text-transform: none; letter-spacing: 0;
+      color: var(--ink); font-size: 1rem; line-height: 1.35; font-weight: 800;
+    }
+    .qHeading:focus{ outline: none; }
+    .qHeading:focus-visible{ outline:3px solid var(--accent); outline-offset:2px; }
+    .qnum{
+      display:block; font-size:0.75rem; font-weight:700; color:var(--accent);
+      text-transform:uppercase; letter-spacing:.08em; margin-bottom:4px;
+    }
+
+    .choices{ display:grid; gap:8px; margin-top: 10px; }
+    /* Each answer is a button: tapping it checks that answer. */
+    .choice{
+      display:flex; gap:10px; align-items:center;
+      width:100%; min-height:44px;
+      padding: 10px 12px;
+      border: 1.5px solid #8c7f72;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.85);
+      font: inherit; text-align:left; cursor: pointer;
+      transition: border-color .12s, background .12s;
+    }
+    .choice:hover:not([aria-disabled="true"]){
+      border-color: var(--accent); background: rgba(47,93,124,0.07); }
+    .choice[aria-disabled="true"]{ cursor: default; }
+    .choice.correct{ border:2px solid var(--good); background: rgba(21,92,56,0.07); }
+    .choice.incorrect{ border:2px solid var(--bad); background: rgba(180,35,24,0.06); }
+    .choiceText{ color: var(--ink); font-size: 0.875rem; line-height: 1.35; }
+    .choice-indicator{ margin-left:auto; font-size:1rem; font-weight:700; flex-shrink:0; }
+    .choice-indicator.correct{ color: var(--good); }
+    .choice-indicator.incorrect{ color: var(--bad); }
+
+    .feedback{
+      margin-top: 12px;
+      color: var(--ink-2);
+      font-size: 0.875rem;
+      line-height: 1.5;
+    }
+    .feedback:empty{ display:none; }
+    .tagOK, .tagBad{
+      display:inline-block; padding: 2px 8px; border-radius: 999px;
+      font-weight: 800; font-size: 0.75rem; margin-right: 8px;
+    }
+    .tagOK{ background: rgba(21,92,56,0.10); border: 1px solid rgba(21,92,56,0.40); color: var(--good); }
+    .tagBad{ background: rgba(180,35,24,0.08); border: 1px solid rgba(180,35,24,0.35); color: var(--bad); }
+    .next-row{ margin-top: 12px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+
+    /* ── Why? box ───────────────────────────────────────────── */
+    .whyBox{
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--panel);
+      padding: 12px;
+      font-size: 0.8125rem; color: var(--ink-2); line-height: 1.5;
+    }
+    .whyBox p{ margin: 0 0 8px; }
+    .whyBox ul{ margin: 0 0 8px; padding-left: 18px; }
+    .whyBox li{ margin-bottom: 4px; }
+    .whyBox strong{ color: var(--ink); }
+    .whyBox .why-src{ margin: 0; color: var(--muted); }
+
+    footer .footer-inner{ padding: 12px 0 18px; border-top:1px solid var(--line);
+      margin-top: 18px; font-size:0.75rem; color:var(--muted); }
+
+    /* ── Phone spacing (kept last so it wins) ───────────────── */
+    @media (max-width: 600px){
+      .container{ padding: 12px; }
+      .panel{ padding: 10px; }
+      h1{ font-size: 1.75rem; }
+      .lab{ gap: 10px; }
+      .question-card{ padding: 10px; }
+      .choices{ gap: 6px; }
+      .chain-label{ margin-bottom: 4px; }
+    }
+  </style>
+</head>
+
+<body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="page-header">
+    <div class="container">
+      <nav class="crumbbar" aria-label="Breadcrumb">
+        <a class="crumb-link" href="/classes/econ002/labs/">← ECON 002 Practice Labs</a>
+      </nav>
+
+      <div class="header-inner">
+        <div class="title-block">
+          <div class="kicker">Macroeconomics Practice Lab</div>
+          <h1>Which Component? C, I, G or NX</h1>
+          <p class="sub">
+            Read a purchase, then answer two short questions: which part of
+            spending it goes in, and how it shows up in U.S. GDP.
+          </p>
+
+          <details class="howto">
+            <summary>Instructions</summary>
+            <div class="howto-body">
+              <ol>
+                <li>Tap <strong>New purchase</strong>.</li>
+                <li>Answer the two questions. Tap an answer to check it.
+                  If it is marked ✗, read the hint and try again.</li>
+                <li>The chain under the purchase sums up the answer.</li>
+              </ol>
+              <p class="howto-note">
+                Tip: Ask <strong>who is buying</strong>, <strong>what</strong>
+                they are buying, and <strong>where it was made</strong>.
+              </p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container stack">
+    <section class="panel" aria-labelledby="labHeading">
+      <h2 id="labHeading" class="sr-only">Practice</h2>
+
+      <div class="lab">
+        <!-- New purchase / Why? -->
+        <div class="toolbar">
+          <button id="newBtn" type="button" class="btn primary">New purchase</button>
+          <button id="whyBtn" type="button" class="btn subtle why-btn"
+                  aria-expanded="false" aria-controls="whyBox">Why?</button>
+        </div>
+        <div class="whyBox hidden" id="whyBox">
+          <p><strong>Y = C + I + G + NX</strong>, where <strong>NX = EX − IM</strong>.</p>
+          <ul>
+            <li><strong>C:</strong> household spending on durable goods, nondurable
+              goods and services.</li>
+            <li><strong>I:</strong> spending on new capital: equipment and buildings
+              (nonresidential), new houses (residential) and the change in
+              inventories. Buying stocks or bonds is <strong>not</strong> investment.</li>
+            <li><strong>G:</strong> government purchases of goods and services.
+              Transfer payments, such as Social Security, are not included.</li>
+            <li><strong>NX:</strong> exports minus imports. C, I and G include
+              spending on goods made abroad, so imports are subtracted to leave
+              only U.S. production.</li>
+          </ul>
+          <p>Adding up spending is a way to <strong>measure</strong> what was
+            produced. It does not mean spending decides how much is produced.</p>
+          <p class="why-src">Notes: Unit 3, Section 3.2 (The Expenditure Approach).</p>
+        </div>
+
+        <!-- Purchase -->
+        <div class="purchase-card box">
+          <p class="purchase-label">The purchase</p>
+          <p class="purchaseDesc" id="purchaseDesc" aria-live="polite" aria-atomic="true">Loading…</p>
+        </div>
+
+        <!-- Chain -->
+        <div class="chain-card">
+          <div class="chain-label" id="chainLabel">Your chain</div>
+          <div class="chain empty" id="chain">Your chain builds here</div>
+        </div>
+
+        <!-- Question -->
+        <div class="question-card box">
+          <h2 class="qHeading" id="qHeading" tabindex="-1">
+            <span class="qnum" id="qNum">Question 1 of 2</span>
+            <span id="qText">—</span>
+          </h2>
+          <div class="choices" id="choices" role="group" aria-labelledby="qHeading"></div>
+          <div class="feedback" id="feedback" aria-live="polite" aria-atomic="true"></div>
+          <div class="next-row">
+            <button id="nextBtn" type="button" class="btn primary hidden">Next question</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-inner">
+        <span>ECON 002 — Principles of Macroeconomics</span>
+        <span>interactiveecon.github.io</span>
+      </div>
+    </div>
+  </footer>
+
+<script src="/assets/session.js"></script>
+<script src="/assets/discussion-modal.js"></script>
+<script src="/assets/discussion-pdf.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

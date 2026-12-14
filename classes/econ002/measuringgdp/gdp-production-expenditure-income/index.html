@@ -3,187 +3,318 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>GDP Reconciliation Lab: Production = Expenditure = Income</title>
+  <title>Follow the Chain: Value Added, Inventories and Income — ECON 002</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/style.css">
 
-  <link rel="stylesheet" href="style.css" />
+  <style>
+    /* ── Design tokens (CLAUDE.md; overrides the lighter values in style.css) ── */
+    :root{
+      --font-sans:"Inter",ui-sans-serif,system-ui,-apple-system,sans-serif;
+      --font-serif:"Source Serif 4",ui-serif,Georgia,serif;
+      --paper:#f6f2ea;
+      --panel:#ffffff;
+      --ink:#1f2937;
+      --ink-2:#374151;
+      --muted:#596878;
+      --line:#e7dfd2;
+      --line-2:#d9cfbf;
+      --accent:#2f5d7c;
+      --good:#155c38;
+      --bad:#b42318;
+      --amber:#8c4800;
+      --shadow:0 1px 2px rgba(17,24,39,.06),
+               0 10px 24px rgba(17,24,39,.06);
+    }
 
-  <script>
-    window.MathJax = {
-      tex: { inlineMath: [['\\(', '\\)'], ['$', '$']] },
-      svg: { fontCache: 'global' }
-    };
-  </script>
-  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    /* ── Skip link (WCAG 2.4.1) ─────────────────────────────── */
+    .skip-link{position:absolute;top:-100%;left:0;padding:8px 16px;
+      background:var(--accent);color:#fff;font-weight:700;
+      text-decoration:none;border-radius:0 0 8px 0;z-index:999;}
+    .skip-link:focus{top:0;}
+
+    /* ── Visually hidden / AT-readable (WCAG 1.1.1) ─────────── */
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;
+      margin:-1px;overflow:hidden;clip:rect(0,0,0,0);
+      white-space:nowrap;border:0;}
+
+    /* ── Focus indicator (WCAG 2.4.7) ───────────────────────── */
+    :focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
+    button:focus-visible{border-radius:10px;}
+
+    /* ── Reduced motion (WCAG 2.3.3 / good practice) ────────── */
+    @media(prefers-reduced-motion:reduce){
+      *,*::before,*::after{
+        animation-duration:.01ms!important;
+        transition-duration:.01ms!important;}}
+
+    /* ── Page frame ─────────────────────────────────────────── */
+    .header-inner{ grid-template-columns: 1fr; }
+    .stack{ display:grid; gap:14px; margin-top:14px; }
+    /* 44px tap targets for the shared header links */
+    .skip-link{ min-height:44px; display:inline-flex; align-items:center; }
+    .crumb-link{ display:inline-flex; align-items:center; min-height:44px; }
+    .crumbbar{ margin: 0 0 4px; }
+    .howto summary{ min-height:44px; display:flex; align-items:center; }
+    .howto{ padding-top: 0; padding-bottom: 0; }
+    .howto[open]{ padding-bottom: 10px; }
+    .howto-body{ margin-top: 0; }
+
+    /* ── Lab layout: one column, phone first ────────────────── */
+    .lab{ display:grid; grid-template-columns: minmax(0,1fr); gap: 12px;
+      max-width: 720px; margin: 0 auto; }
+
+    .btn{ min-height:44px; font-family:var(--font-sans); font-size:0.875rem; }
+
+    /* ── Part switcher (CLAUDE.md option buttons) ───────────── */
+    .part-switch{ display:grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    /* Default button border #8c7f72 = 3.53:1 on white (WCAG 1.4.11 ✓) */
+    .option-btn{min-height:44px;padding:8px 12px;border-radius:10px;
+      border:1.5px solid #8c7f72;background:var(--panel);
+      font-family:var(--font-sans);font-size:0.8125rem;font-weight:700;
+      color:var(--ink-2);cursor:pointer;transition:all .12s;
+      line-height:1.3;text-align:center;}
+    .option-btn:hover{border-color:var(--accent);
+      background:rgba(47,93,124,.07);color:var(--accent);}
+    /* Selected: filled + ✓ mark, not color alone */
+    .option-btn[aria-pressed="true"]{ background:var(--accent); color:#fff;
+      border:2px solid var(--accent); }
+    .option-btn[aria-pressed="false"] .pressed-mark{ display:none; }
+
+    .toolbar{ display:flex; flex-wrap:wrap; gap:8px; }
+    .toolbar .btn{ padding: 8px 16px; }
+
+    /* ── Why? box ───────────────────────────────────────────── */
+    .whyBox{
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--panel);
+      padding: 12px;
+      font-size: 0.875rem; color: var(--ink-2); line-height: 1.55;
+    }
+    .whyBox p{ margin: 0 0 8px; }
+    .whyBox p:last-child{ margin-bottom: 0; }
+    .whyBox strong{ color: var(--ink); }
+    .why-notes{ font-size: 0.8125rem; color: var(--muted); }
+
+    /* ── Scenario card ──────────────────────────────────────── */
+    .box{
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(246,242,234,0.35);
+      padding: 12px;
+    }
+    .scenarioDesc{
+      margin: 0 0 10px; color: var(--ink);
+      font-size: 0.9375rem; line-height: 1.5;
+    }
+    .data-table{
+      width: 100%; border-collapse: collapse;
+      background: var(--panel);
+      font-size: 0.875rem; color: var(--ink);
+      border: 1px solid var(--line-2); border-radius: 10px;
+    }
+    .data-table caption{
+      text-align: left; font-size: 0.75rem; font-weight: 800;
+      color: var(--accent); text-transform: uppercase; letter-spacing: .06em;
+      padding: 0 0 6px;
+    }
+    .data-table th, .data-table td{
+      padding: 8px 8px; border-bottom: 1px solid var(--line);
+      text-align: left; vertical-align: top;
+    }
+    .data-table tr:last-child th, .data-table tr:last-child td{ border-bottom: none; }
+    .data-table thead th{
+      font-size: 0.75rem; color: var(--ink-2); font-weight: 700;
+      background: rgba(246,242,234,0.6);
+    }
+    .data-table .num{ text-align: right; font-variant-numeric: tabular-nums;
+      white-space: nowrap; }
+    .data-table tbody th{ font-weight: 600; }
+    .data-table td.unknown{ color: var(--muted); font-weight: 700; }
+    .data-table td.found{ font-weight: 700; color: var(--good); }
+    .table-note{ margin: 8px 0 0; font-size: 0.8125rem; color: var(--ink-2); line-height: 1.5; }
+    .table-note:empty{ display:none; }
+
+    /* ── Question ───────────────────────────────────────────── */
+    .qHeading{
+      margin: 0; text-transform: none; letter-spacing: 0;
+      color: var(--ink); font-size: 1rem; line-height: 1.35; font-weight: 800;
+    }
+    .qHeading:focus{ outline: none; }
+    .qHeading:focus-visible{ outline:3px solid var(--accent); outline-offset:2px; }
+    .qnum{
+      display:block; font-size:0.75rem; font-weight:700; color:var(--accent);
+      text-transform:uppercase; letter-spacing:.08em; margin-bottom:4px;
+    }
+
+    .choices{ display:grid; gap:8px; margin-top: 10px; }
+    /* Each answer is a button: tapping it checks that answer. */
+    .choice{
+      display:flex; gap:10px; align-items:center;
+      width:100%; min-height:44px;
+      padding: 10px 12px;
+      border: 1.5px solid #8c7f72;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.85);
+      font: inherit; text-align:left; cursor: pointer;
+      transition: border-color .12s, background .12s;
+    }
+    .choice:hover:not([aria-disabled="true"]){
+      border-color: var(--accent); background: rgba(47,93,124,0.07); }
+    .choice[aria-disabled="true"]{ cursor: default; }
+    .choice.correct{ border:2px solid var(--good); background: rgba(21,92,56,0.07); }
+    .choice.incorrect{ border:2px solid var(--bad); background: rgba(180,35,24,0.06); }
+    .choiceText{ color: var(--ink); font-size: 0.9375rem; line-height: 1.35;
+      font-variant-numeric: tabular-nums; }
+    .choice-indicator{ margin-left:auto; font-size:1rem; font-weight:700; flex-shrink:0; }
+    .choice-indicator.correct{ color: var(--good); }
+    .choice-indicator.incorrect{ color: var(--bad); }
+
+    .feedback{
+      margin-top: 12px;
+      color: var(--ink-2);
+      font-size: 0.875rem;
+      line-height: 1.5;
+    }
+    .feedback:empty{ display:none; }
+    .feedback p{ margin: 8px 0 0; }
+    .tagOK, .tagBad{
+      display:inline-block; padding: 2px 8px; border-radius: 999px;
+      font-weight: 800; font-size: 0.75rem; margin-right: 8px;
+    }
+    .tagOK{ background: rgba(21,92,56,0.10); border: 1px solid rgba(21,92,56,0.40); color: var(--good); }
+    .tagBad{ background: rgba(180,35,24,0.08); border: 1px solid rgba(180,35,24,0.35); color: var(--bad); }
+
+    /* Three-totals summary after Part 1, Question 4 */
+    .summary{
+      margin-top: 8px; padding: 10px 12px;
+      background: var(--panel);
+      border: 1.5px solid var(--good); border-radius: 12px;
+      color: var(--ink); font-weight: 600;
+    }
+    .summary div{ display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    .summary div + div{ margin-top: 4px; }
+    .summary .num{ font-variant-numeric: tabular-nums; font-weight: 800; }
+
+    .next-row{ margin-top: 12px; }
+
+    footer .footer-inner{ padding: 12px 0 18px; border-top:1px solid var(--line);
+      margin-top: 18px; font-size:0.75rem; color:var(--muted); }
+
+    /* ── Phone spacing (kept last so it wins) ───────────────── */
+    @media (max-width: 600px){
+      .container{ padding: 12px; }
+      .panel{ padding: 10px; }
+      h1{ font-size: 1.75rem; }
+      .lab{ gap: 10px; }
+      .box{ padding: 10px; }
+      .choices{ gap: 6px; }
+      .data-table th, .data-table td{ padding: 7px 6px; }
+    }
+  </style>
 </head>
 
 <body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
- <header class="page-header">
-  <div class="container">
 
-    <nav class="crumbbar" aria-label="Breadcrumb">
-      <a class="crumb-link" href="/classes/econ002/labs/">← ECON 002 Practice Labs</a>
-    </nav>
+  <header class="page-header">
+    <div class="container">
+      <nav class="crumbbar" aria-label="Breadcrumb">
+        <a class="crumb-link" href="/classes/econ002/labs/">← ECON 002 Practice Labs</a>
+      </nav>
 
-    <div class="header-inner">
-      <div class="title-block">
-        <div class="kicker">Macroeconomics Practice Lab</div>
-        <h1>GDP Reconciliation Lab</h1>
-        <p class="sub">
-          Classify items in three ledgers. When you do it correctly:
-          <strong>Production (Value Added)</strong> = <strong>Expenditure</strong> = <strong>Income</strong>.
-          Investment includes <strong>fixed investment + inventory investment</strong>.
-        </p>
+      <div class="header-inner">
+        <div class="title-block">
+          <div class="kicker">Macroeconomics Practice Lab</div>
+          <h1>Follow the Chain: Value Added, Inventories and Income</h1>
+          <p class="sub">
+            Follow a product from its first stage to its final buyer, and see
+            why production, spending and income add up to the same GDP.
+          </p>
 
-        <details class="howto">
-          <summary>Key identities</summary>
-          <div class="howto-body">
-            <ul>
-              <li><strong>Expenditure</strong>: \(\;GDP = C + I + G + (X-M)\)</li>
-              <li><strong>Investment</strong>: \(\;I = I_{\text{fixed}} + \Delta \text{Inventories}\)</li>
-              <li><strong>Production</strong>: \(\;GDP = \sum (\text{Output} - \text{Intermediate Inputs})\)</li>
-              <li><strong>Income</strong> (simplified): \(\;GDP = \text{Wages} + \text{Profits}\)</li>
-            </ul>
-          </div>
-        </details>
-      </div>
-
-      <div class="controls-card">
-        <div class="controls-top">
-          <div class="control" role="group" aria-labelledby="scenarioLabel">
-            <div class="control-label" id="scenarioLabel">Scenario</div>
-            <button id="newScenarioBtn" class="btn primary">New Round</button>
-          </div>
-          <div class="control" role="group" aria-labelledby="actionsLabel">
-            <div class="control-label" id="actionsLabel">Actions</div>
-            <div class="controls-actions">
-              <button id="resetBtn" class="btn subtle">Reset</button>
-              <button id="checkBtn" class="btn">Check</button>
+          <details class="howto">
+            <summary>Instructions</summary>
+            <div class="howto-body">
+              <ol>
+                <li>Pick a part. Part 1 follows a product through four stages;
+                  Part 2 tracks a firm’s inventory.</li>
+                <li>Answer the four questions in order. Tap an answer to check it.
+                  If it is marked ✗, read the hint and try again.</li>
+                <li>Tap <strong>New scenario</strong> for another one.</li>
+              </ol>
             </div>
-          </div>
+          </details>
         </div>
-
-        <div class="totals">
-          <div class="metric">
-            <div class="label">GDP (Production)</div>
-            <div id="gdpProd" class="value">—</div>
-          </div>
-          <div class="metric">
-            <div class="label">GDP (Expenditure)</div>
-            <div id="gdpExp" class="value">—</div>
-          </div>
-          <div class="metric">
-            <div class="label">GDP (Income)</div>
-            <div id="gdpInc" class="value">—</div>
-          </div>
-          <div class="metric">
-            <div class="label">Reconciliation gap</div>
-            <div id="gapVal" class="value">—</div>
-          </div>
-        </div>
-
-        <div id="status" class="status" aria-live="polite"></div>
       </div>
     </div>
-  </div>
-</header>
+  </header>
 
-  <main id="main-content" class="container main-grid">
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Items</h2>
-        <p class="panel-sub">Switch tabs, then drag items from the pool into bins for that ledger.</p>
-      </div>
+  <main id="main-content" class="container stack">
+    <section class="panel" aria-labelledby="labHeading">
+      <h2 id="labHeading" class="sr-only">Practice</h2>
 
-      <div class="tabs" role="tablist" aria-label="Ledger tabs">
-        <button class="tab active" id="tabProduction" data-tab="production" role="tab" aria-selected="true">Production</button>
-        <button class="tab" id="tabExpenditure" data-tab="expenditure" role="tab" aria-selected="false">Expenditure</button>
-        <button class="tab" id="tabIncome" data-tab="income" role="tab" aria-selected="false">Income</button>
-      </div>
-
-      <div id="pool" class="dropzone pool" data-bin="POOL" aria-label="Card pool"></div>
-    </section>
-
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Ledger</h2>
-        <p class="panel-sub">Correct classifications make all three GDP totals match.</p>
-      </div>
-
-      <!-- Production bins (now 4 firms) -->
-      <div class="tabpanel" id="panelProduction" data-tabpanel="production" role="tabpanel" aria-labelledby="tabProduction">
-        <div class="bin-grid wide">
-          <div class="bin"><div class="bin-title"><span class="bin-accent gdp"></span><h3>SteelCo: Output</h3></div><div id="binP_S_OUT" class="dropzone" data-bin="P_S_OUT"></div></div>
-          <div class="bin"><div class="bin-title"><span class="bin-accent neither"></span><h3>SteelCo: Intermediate</h3></div><div id="binP_S_INT" class="dropzone" data-bin="P_S_INT"></div></div>
-
-          <div class="bin"><div class="bin-title"><span class="bin-accent gdp"></span><h3>AutoCo: Output</h3></div><div id="binP_A_OUT" class="dropzone" data-bin="P_A_OUT"></div></div>
-          <div class="bin"><div class="bin-title"><span class="bin-accent neither"></span><h3>AutoCo: Intermediate</h3></div><div id="binP_A_INT" class="dropzone" data-bin="P_A_INT"></div></div>
-
-          <div class="bin"><div class="bin-title"><span class="bin-accent gdp"></span><h3>PortCo: Output</h3></div><div id="binP_P_OUT" class="dropzone" data-bin="P_P_OUT"></div></div>
-          <div class="bin"><div class="bin-title"><span class="bin-accent neither"></span><h3>PortCo: Intermediate</h3></div><div id="binP_P_INT" class="dropzone" data-bin="P_P_INT"></div></div>
-
-          <div class="bin"><div class="bin-title"><span class="bin-accent gdp"></span><h3>MachCo: Output</h3></div><div id="binP_M_OUT" class="dropzone" data-bin="P_M_OUT"></div></div>
-          <div class="bin"><div class="bin-title"><span class="bin-accent neither"></span><h3>MachCo: Intermediate</h3></div><div id="binP_M_INT" class="dropzone" data-bin="P_M_INT"></div></div>
+      <div class="lab">
+        <!-- Part switcher -->
+        <div class="part-switch" role="group" aria-label="Choose a part">
+          <button type="button" class="option-btn" id="partVA" data-part="va"
+                  aria-pressed="true"><span class="pressed-mark" aria-hidden="true">✓ </span>Part 1: Value added and income</button>
+          <button type="button" class="option-btn" id="partInv" data-part="inv"
+                  aria-pressed="false"><span class="pressed-mark" aria-hidden="true">✓ </span>Part 2: Inventories</button>
         </div>
 
-        <div class="note">
-          GDP (Production) = sum of firm value added (Output − Intermediate).
+        <!-- New scenario / Why? -->
+        <div class="toolbar">
+          <button id="newBtn" type="button" class="btn">New scenario</button>
+          <button id="whyBtn" type="button" class="btn subtle"
+                  aria-expanded="false" aria-controls="whyBox">Why?</button>
         </div>
-      </div>
+        <div class="whyBox hidden" id="whyBox">
+          <p id="whyText"></p>
+          <p class="why-notes">Notes: Unit 3, Section 3.1 (Final Sales and Value
+            Added) and Section 3.3 (The Income Approach).</p>
+        </div>
 
-      <!-- Expenditure bins -->
-      <div class="tabpanel hidden" id="panelExpenditure" data-tabpanel="expenditure" role="tabpanel" aria-labelledby="tabExpenditure">
-        <div class="bin-grid">
-          <div class="bin"><div class="bin-title"><span class="bin-accent gdp"></span><h3>Consumption (C)</h3></div><div id="binE_C" class="dropzone" data-bin="E_C"></div></div>
-          <div class="bin">
-            <div class="bin-title"><span class="bin-accent both"></span><h3>Investment (I)</h3></div>
-            <div id="binE_I" class="dropzone" data-bin="E_I"></div>
+        <!-- Scenario -->
+        <div class="scenario-card box">
+          <h2 class="sr-only">Scenario</h2>
+          <p class="scenarioDesc" id="scDesc">Loading…</p>
+          <div id="scTable"></div>
+          <p class="table-note" id="tableNote" aria-live="polite" aria-atomic="true"></p>
+        </div>
+
+        <!-- Question -->
+        <div class="question-card box">
+          <h2 class="qHeading" id="qHeading" tabindex="-1">
+            <span class="qnum" id="qNum">Question 1 of 4</span>
+            <span id="qText">—</span>
+          </h2>
+          <div class="choices" id="choices" role="group" aria-labelledby="qHeading"></div>
+          <div class="feedback" id="feedback" aria-live="polite" aria-atomic="true"></div>
+          <div class="next-row">
+            <button id="nextBtn" type="button" class="btn primary hidden">Next question</button>
           </div>
-          <div class="bin"><div class="bin-title"><span class="bin-accent gnp"></span><h3>Government (G)</h3></div><div id="binE_G" class="dropzone" data-bin="E_G"></div></div>
-          <div class="bin"><div class="bin-title"><span class="bin-accent gdp"></span><h3>Exports (X)</h3></div><div id="binE_X" class="dropzone" data-bin="E_X"></div></div>
-          <div class="bin"><div class="bin-title"><span class="bin-accent neither"></span><h3>Imports (M)</h3></div><div id="binE_M" class="dropzone" data-bin="E_M"></div></div>
-          <div class="bin"><div class="bin-title"><span class="bin-accent neither"></span><h3>Not in GDP / Intermediate / Transfer</h3></div><div id="binE_XCL" class="dropzone" data-bin="E_XCL"></div></div>
         </div>
-
-        <div class="note">
-          GDP (Expenditure) = \(C + I + G + (X - M)\).
-        </div>
-      </div>
-
-      <!-- Income bins -->
-      <div class="tabpanel hidden" id="panelIncome" data-tabpanel="income" role="tabpanel" aria-labelledby="tabIncome">
-        <div class="bin-grid">
-          <div class="bin"><div class="bin-title"><span class="bin-accent gnp"></span><h3>Wages</h3></div><div id="binI_W" class="dropzone" data-bin="I_W"></div></div>
-          <div class="bin"><div class="bin-title"><span class="bin-accent both"></span><h3>Profits</h3></div><div id="binI_P" class="dropzone" data-bin="I_P"></div></div>
-          <div class="bin"><div class="bin-title"><span class="bin-accent neither"></span><h3>Not income / Transfer / Financial</h3></div><div id="binI_XCL" class="dropzone" data-bin="I_XCL"></div></div>
-        </div>
-
-        <div class="note">
-          Simplified income approach: Wages + Profits. (No depreciation/taxes here.)
-        </div>
-      </div>
-
-      <div class="results">
-        <div class="results-head">
-          <h2>Checks</h2>
-          <p class="panel-sub">Updates when you click “Check”.</p>
-        </div>
-        <div id="inventoryFeedback" class="explain" aria-live="polite" aria-atomic="true"></div>
       </div>
     </section>
   </main>
 
-  <footer class="container footer">
-    <div class="footer-inner">
-      <div class="footer-note">Goal: gap = 0 under correct classification.</div>
+  <footer>
+    <div class="container">
+      <div class="footer-inner">
+        <span>ECON 002 — Principles of Macroeconomics</span>
+        <span>interactiveecon.github.io</span>
+      </div>
     </div>
   </footer>
 
-  <script src="data.js"></script>
-  <script src="app.js"></script>
+<script src="/assets/session.js"></script>
+<script src="/assets/discussion-modal.js"></script>
+<script src="/assets/discussion-pdf.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
