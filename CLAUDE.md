@@ -1026,6 +1026,11 @@ discussion decks get links.
      curves: [{ label: "P×L(r,Y₁)", points: [[1,9],[9,1]], style: "solid" }] }`.
   Every curve is a straight line through its listed points; a vertical
   line repeats its x. The engine draws it as inline SVG.
+  An axis starts at 0 unless it gives `min` (e.g. `{ label: "Quantity",
+  min: 4, max: 14 }`); the engine then marks that axis with a break.
+  Use `min` to zoom in when targets would sit too close to tap apart.
+  Every curve point and target must lie within the axes. `?selftest`
+  checks this, and flags any two targets closer than 44 px on a phone.
 
 ### Question IDs
 

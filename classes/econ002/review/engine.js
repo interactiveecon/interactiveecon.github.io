@@ -495,9 +495,16 @@ const TYPES = {
 
 const GRAPH = { W:400, H:440, L:24, T:46, B:48, FS:17 };
 
+/* An axis starts at 0 unless it gives a min, which zooms the graph in so
+   points that are close together can still be tapped apart. */
+const axisMin = a => Number.isFinite(a.min) ? a.min : 0;
+
 function graphScale(g){
   const { W, H, L, T, B } = GRAPH, pw = W - L - 14, ph = H - T - B;
-  return { pw, ph, x:v => L + v / g.x.max * pw, y:v => H - B - v / g.y.max * ph };
+  const x0 = axisMin(g.x), y0 = axisMin(g.y);
+  return { pw, ph,
+    x:v => L + (v - x0) / (g.x.max - x0) * pw,
+    y:v => H - B - (v - y0) / (g.y.max - y0) * ph };
 }
 
 /* A curve's label goes at its right end: beside it if there's room, or else
@@ -527,6 +534,11 @@ function drawGraph(q){
   const ink = '#374151', line = '#2f5d7c';
   svg.append(
     svgEl('path', { d:`M${L} ${T - 10}V${H - B}H${L + s.pw + 8}`, fill:'none', stroke:ink, 'stroke-width':2.5 }),
+    /* A break mark (two short slashes) on any axis that doesn't start at 0. */
+    axisMin(g.x) ? svgEl('path', { d:`M${L + 14} ${H - B + 7}l5 -14M${L + 21} ${H - B + 7}l5 -14`,
+      fill:'none', stroke:ink, 'stroke-width':2 }) : '',
+    axisMin(g.y) ? svgEl('path', { d:`M${L - 7} ${H - B - 12}l14 -5M${L - 7} ${H - B - 19}l14 -5`,
+      fill:'none', stroke:ink, 'stroke-width':2 }) : '',
     svgEl('text', { x:4, y:20, fill:ink }, plain(g.y.label)),
     svgEl('text', { x:L + s.pw / 2, y:H - 14, fill:ink, 'text-anchor':'middle' }, plain(g.x.label)));
   const paths = graphPaths(g);
@@ -562,7 +574,7 @@ function graphPaths(g){
 function describeGraph(q){
   const g = q.graph, r = v => Math.round(v * 10) / 10, at = p => `(${r(p[0])}, ${r(p[1])})`;
   const name = c => plain(c.label).trim();
-  const out = [`Graph. Horizontal axis: ${plain(g.x.label)}, from 0 to ${g.x.max}. Vertical axis: ${plain(g.y.label)}, from 0 to ${g.y.max}.`];
+  const out = [`Graph. Horizontal axis: ${plain(g.x.label)}, from ${axisMin(g.x)} to ${g.x.max}. Vertical axis: ${plain(g.y.label)}, from ${axisMin(g.y)} to ${g.y.max}.`];
   const paths = graphPaths(g);
   const leg = (a, b) => a[0] === b[0]
     ? (b[1] > a[1] ? 'goes straight up' : 'goes straight down')
@@ -1164,7 +1176,11 @@ function runSelfTest(unitList){
         if(!q.graph || !list(q.graph.curves).length) p('no graph.');
         else {
           /* 270 px: the width of the graph on the narrowest phone we support. */
-          const s = graphScale(q.graph), k = 270 / GRAPH.W;
+          const g = q.graph, s = graphScale(g), k = 270 / GRAPH.W;
+          const inside = pt => pt[0] >= axisMin(g.x) && pt[0] <= g.x.max && pt[1] >= axisMin(g.y) && pt[1] <= g.y.max;
+          if(!(axisMin(g.x) < g.x.max) || !(axisMin(g.y) < g.y.max)) p('an axis min isn’t below its max.');
+          list(g.curves).forEach(c => { if(!list(c.points).every(inside)) p(`curve "${plain(c.label)}" goes outside the axes.`); });
+          ts.forEach(t => { if(!inside(t.at)) p(`point ${t.id} is outside the axes.`); });
           ts.forEach((a, i) => ts.slice(i + 1).forEach(b => {
             if(Math.abs(s.x(a.at[0]) - s.x(b.at[0])) * k < 44 && Math.abs(s.y(a.at[1]) - s.y(b.at[1])) * k < 44)
               p(`points ${a.id} and ${b.id} are too close together to tap on a phone.`);
