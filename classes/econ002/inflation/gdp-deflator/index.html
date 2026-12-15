@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Same Economy, New Prices — ECON 002</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+
+  <!--
+    LAB_ID:    gdp-deflator
+    LAB_LABEL: Same Economy, New Prices
+    url:       /classes/econ002/inflation/gdp-deflator/?disc=1
+    Single-phase lab: the last card's question records to Session
+    (first attempt = Phase 1, latest attempt = final).
+    Append ?selftest to the URL to run the self-test in the console.
+  -->
+
+  <style>
+    /* ── Design tokens ─────────────────────────────────────────── */
+    :root{
+      --font-sans:"Inter",ui-sans-serif,system-ui,-apple-system,sans-serif;
+      --font-serif:"Source Serif 4",ui-serif,Georgia,serif;
+      --font-mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+      --paper:#f6f2ea;
+      --panel:#ffffff;
+      --ink:#1f2937;
+      --ink-2:#374151;
+      --muted:#596878;
+      --line:#e7dfd2;
+      --line-2:#d9cfbf;
+      --accent:#2f5d7c;
+      --good:#155c38;
+      --bad:#b42318;
+      --shadow:0 1px 2px rgba(17,24,39,.06),0 10px 24px rgba(17,24,39,.06);
+    }
+    *,*::before,*::after{box-sizing:border-box;}
+    html,body{margin:0;}
+    body{background:var(--paper);color:var(--ink);font-family:var(--font-sans);}
+
+    /* ── Skip link (WCAG 2.4.1) ─────────────────────────────── */
+    .skip-link{position:absolute;top:-100%;left:0;padding:8px 16px;
+      background:var(--accent);color:#fff;font-weight:700;
+      text-decoration:none;border-radius:0 0 8px 0;z-index:999;}
+    .skip-link:focus{top:0;}
+
+    /* ── Visually hidden / AT-readable (WCAG 1.1.1) ─────────── */
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;
+      margin:-1px;overflow:hidden;clip:rect(0,0,0,0);
+      white-space:nowrap;border:0;}
+
+    /* ── Focus indicator (WCAG 2.4.7) ───────────────────────── */
+    :focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
+    button:focus-visible{border-radius:10px;}
+
+    /* ── Reduced motion (WCAG 2.3.3 / good practice) ────────── */
+    @media(prefers-reduced-motion:reduce){
+      *,*::before,*::after{
+        animation-duration:.01ms!important;
+        transition-duration:.01ms!important;}}
+
+    /* ── Header / footer ───────────────────────────────────────── */
+    .page-header{border-bottom:1px solid var(--line);
+      background:linear-gradient(180deg,rgba(255,255,255,.75),
+      rgba(255,255,255,0));}
+    .container{max-width:1160px;margin:0 auto;padding:18px;}
+    .crumbbar{margin:8px 0 10px;}
+    .crumb-link{color:var(--accent);text-decoration:none;
+      font-weight:800;font-size:0.8125rem;
+      display:inline-flex;align-items:center;min-height:44px;}
+    .crumb-link:hover{text-decoration:underline;}
+    .header-inner{padding:22px 0 14px;}
+    .kicker{font-size:0.75rem;letter-spacing:.08em;
+      text-transform:uppercase;color:var(--muted);margin-bottom:6px;}
+    h1{font-family:var(--font-serif);font-size:2rem;
+      line-height:1.1;margin:0 0 8px;}
+    .sub{margin:0;color:var(--ink-2);line-height:1.55;
+      max-width:80ch;font-size:0.9375rem;}
+    .lab-wrap{max-width:1100px;margin:0 auto;padding:18px;}
+    .footer-inner{display:flex;justify-content:space-between;
+      flex-wrap:wrap;gap:8px;font-size:0.75rem;color:var(--muted);
+      padding-top:12px;border-top:1px solid var(--line);margin-top:24px;}
+    .hidden{display:none!important;}
+
+    /* ── Instructions dropdown ─────────────────────────────────── */
+    .instructions-box{background:var(--panel);border:1px solid var(--line);
+      border-radius:14px;margin-top:8px;overflow:hidden;
+      box-shadow:var(--shadow);max-width:80ch;}
+    .instructions-box summary.instructions-toggle{list-style:none;
+      display:flex;align-items:center;gap:8px;padding:12px 18px;min-height:44px;
+      cursor:pointer;font-size:0.8125rem;font-weight:700;
+      color:var(--accent);text-transform:uppercase;letter-spacing:.07em;
+      user-select:none;}
+    .instructions-box summary.instructions-toggle:focus-visible{outline-offset:-3px;border-radius:14px;}
+    .instructions-box summary.instructions-toggle::-webkit-details-marker{display:none;}
+    .instructions-box summary.instructions-toggle::before{
+      content:'▶';display:inline-block;font-size:0.625rem;transition:transform .18s;}
+    .instructions-box[open] summary.instructions-toggle::before{transform:rotate(90deg);}
+    .instructions-body{padding:8px 20px 18px;border-top:1px solid var(--line);
+      font-size:0.875rem;color:var(--ink-2);line-height:1.6;}
+    .instructions-body p{margin:8px 0;}
+    .instructions-body ol{margin:8px 0;padding-left:22px;}
+    .instructions-body li{margin-bottom:6px;}
+    .instructions-body strong{color:var(--ink);}
+
+    /* ── Buttons ───────────────────────────────────────────────── */
+    /* Default button border #8c7f72 = 3.53:1 on white (WCAG 1.4.11 ✓) */
+    .option-btn{padding:8px 14px;border-radius:10px;
+      border:1.5px solid #8c7f72;background:var(--panel);
+      font-family:var(--font-sans);font-size:0.8125rem;font-weight:700;
+      color:var(--ink-2);cursor:pointer;transition:all .12s;}
+    .option-btn:hover:not(:disabled){border-color:var(--accent);
+      background:rgba(47,93,124,.07);color:var(--accent);}
+    .option-btn:disabled{opacity:.38;cursor:not-allowed;}
+
+    .primary-btn{padding:10px 22px;border-radius:12px;border:none;
+      background:var(--accent);color:#fff;font-family:var(--font-sans);
+      font-size:0.875rem;font-weight:700;cursor:pointer;
+      transition:background .12s;white-space:nowrap;}
+    .primary-btn:hover{background:#264d68;}
+    .primary-btn:disabled{opacity:.4;cursor:not-allowed;}
+
+    /* Tap targets: at least 44px tall */
+    .option-btn,.primary-btn,.num-input{min-height:44px;}
+
+    /* ── Cards / text ──────────────────────────────────────────── */
+    .card{background:var(--panel);border:1px solid var(--line);
+      border-radius:18px;padding:18px;box-shadow:var(--shadow);
+      margin-bottom:14px;}
+    .card h2{font-family:var(--font-serif);font-size:1.25rem;margin:0 0 8px;}
+    .card p{margin:8px 0;line-height:1.55;color:var(--ink-2);font-size:0.9375rem;}
+    .step-label{font-size:0.75rem;font-weight:800;color:var(--accent);
+      text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px;}
+    .card .note{font-size:0.8125rem;color:var(--muted);line-height:1.5;margin:6px 0;}
+    .card .lock-note{font-size:0.875rem;color:var(--muted);font-style:italic;margin:6px 0 0;}
+
+    /* ── Tables ────────────────────────────────────────────────── */
+    .table-wrap{overflow-x:auto;position:relative;}
+    table.data{border-collapse:collapse;width:100%;font-size:0.875rem;color:var(--ink-2);}
+    table.data caption{text-align:left;font-weight:800;color:var(--ink);
+      font-size:0.8125rem;padding-bottom:6px;}
+    table.data th,table.data td{padding:7px 10px;border-bottom:1px solid var(--line);
+      text-align:right;}
+    table.data th:first-child,table.data td:first-child{text-align:left;}
+    table.data thead th{font-size:0.75rem;text-transform:uppercase;letter-spacing:.05em;
+      color:var(--muted);border-bottom:1.5px solid var(--line-2);vertical-align:bottom;}
+    table.data tbody th{font-weight:700;color:var(--ink);}
+    @media(max-width:460px){
+      table.data th,table.data td{padding:6px 4px;}
+      table.data{font-size:0.8125rem;}
+      table.data thead th{font-size:0.75rem;letter-spacing:0;text-transform:none;}
+    }
+    .pending{color:var(--muted);}
+
+    /* ── Answer badges ─────────────────────────────────────────── */
+    .badge{display:inline-block;padding:2px 8px;border-radius:999px;
+      font-size:0.75rem;font-weight:800;}
+    .badge.correct{background:rgba(21,92,56,.12);color:#0d4427;}
+    .badge.revealed{background:#fff7e6;color:#8c4800;border:1px solid #e8c989;}
+
+    /* ── Inputs ────────────────────────────────────────────────── */
+    .input-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:8px 0;}
+    .input-row label{font-weight:700;font-size:0.9375rem;color:var(--ink);line-height:1.45;}
+    .input-row label .detail{font-weight:400;color:var(--ink-2);}
+    .q-block > .input-row > label{flex:1 1 100%;}
+    .num-input{padding:8px 10px;border-radius:10px;border:1.5px solid #8c7f72;
+      background:var(--panel);font-family:var(--font-sans);font-size:0.9375rem;
+      font-weight:700;color:var(--ink);width:120px;text-align:right;}
+    .num-input:focus{border-color:var(--accent);}
+    .num-input[aria-invalid="true"]{border-color:var(--bad);border-width:2px;}
+    .num-input:disabled{background:rgba(21,92,56,.06);color:var(--ink);opacity:1;}
+    .unit{font-size:0.875rem;color:var(--ink-2);font-weight:700;}
+    .q-block{border-top:1px solid var(--line);padding-top:12px;margin-top:12px;}
+    .q-block:first-child{border-top:none;margin-top:0;padding-top:0;}
+    .worked{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:rgba(246,242,234,.7);
+      font-size:0.9375rem;color:var(--ink);line-height:1.6;}
+    .worked .eq{font-family:var(--font-mono);font-size:0.875rem;overflow-wrap:anywhere;}
+    .worked .plain{color:var(--ink-2);}
+
+    /* ── Stacked fraction formula ──────────────────────────────── */
+    .formula{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:10px 0;
+      padding:12px 14px;border-radius:12px;background:rgba(47,93,124,.06);
+      border:1px solid rgba(47,93,124,.2);font-size:0.9375rem;color:var(--ink);}
+    .frac{display:inline-flex;flex-direction:column;align-items:stretch;text-align:center;
+      vertical-align:middle;line-height:1.35;}
+    .frac > .num{border-bottom:1.5px solid currentColor;padding:0 6px 2px;}
+    .frac > .den{padding:2px 6px 0;}
+    @media(max-width:460px){.formula{padding:12px 10px;font-size:0.875rem;gap:6px;}}
+
+    /* ── Feedback ──────────────────────────────────────────────── */
+    .feedback{margin-top:10px;padding:10px 14px;border-radius:10px;
+      font-size:0.875rem;line-height:1.5;border:1px solid transparent;}
+    .feedback.correct{background:rgba(21,92,56,.08);border-color:rgba(21,92,56,.25);color:#0d4427;}
+    .feedback.incorrect{background:rgba(180,35,24,.06);border-color:rgba(180,35,24,.25);color:#7a1810;}
+    .feedback.hint{background:#fff7e6;border-color:#e8c989;color:#8c4800;}
+    .feedback.info{background:rgba(47,93,124,.07);border-color:rgba(47,93,124,.25);color:#1f3c52;}
+    .symbol{font-weight:900;margin-right:6px;display:inline-block;min-width:1em;}
+
+    /* ── Key result ────────────────────────────────────────────── */
+    .keyresult{background:var(--panel);border:1px solid var(--line);
+      border-left:5px solid var(--good);border-radius:0 12px 12px 0;
+      padding:12px 16px;margin:12px 0 0;font-size:0.9375rem;line-height:1.55;color:var(--ink);}
+
+    /* ── Tap-to-answer question ────────────────────────────────── */
+    .card .tap-prompt{font-weight:700;color:var(--ink);line-height:1.5;margin:0 0 8px;}
+    .tap-group{display:flex;flex-direction:column;gap:8px;align-items:stretch;}
+    .tap-group .option-btn{width:100%;text-align:left;font-weight:600;
+      font-size:0.875rem;line-height:1.4;display:flex;align-items:center;gap:8px;}
+    .tap-mark{flex:0 0 auto;font-weight:900;min-width:1em;}
+    .tap-group .option-btn.tap-wrong{border-color:var(--bad);color:#7a1810;}
+    .tap-group .option-btn.tap-right,
+    .tap-group .option-btn.tap-right:disabled{border-color:var(--good);border-width:2.5px;
+      background:rgba(21,92,56,.08);color:#0d4427;opacity:1;}
+    .tap-group .option-btn:disabled:not(.tap-right){opacity:.6;}
+  </style>
+</head>
+<body>
+
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<header class="page-header">
+  <div class="container">
+    <nav class="crumbbar" aria-label="Breadcrumb">
+      <a class="crumb-link" href="/classes/econ002/labs/">← ECON 002 Practice Labs</a>
+    </nav>
+    <div class="header-inner">
+      <div class="kicker">ECON 002 — Inflation</div>
+      <h1>Same Economy, New Prices</h1>
+      <p class="sub">Use the notes' two-good economy to build nominal GDP, real
+      GDP and the GDP deflator, then find the inflation rate.</p>
+
+      <details class="instructions-box">
+        <summary class="instructions-toggle">Instructions</summary>
+        <div class="instructions-body">
+          <p>The GDP deflator is another measure of the price level:
+          100 × nominal GDP ÷ real GDP. You will work the example from the
+          Unit 5 notes, Section 1.2.</p>
+          <p>You will be asked to answer the following questions:</p>
+          <ol>
+            <li><strong>Step 1: Nominal and real GDP.</strong> Value 2025's
+            output at 2025 prices, then at 2024 prices.</li>
+            <li><strong>Step 2: The GDP deflator.</strong> Turn nominal and real
+            GDP into an index with 2024 = 100.</li>
+            <li><strong>Step 3: The inflation rate.</strong> Find the percent
+            change in the GDP deflator from one year to the next.</li>
+          </ol>
+          <p>Then answer one question on why the deflator uses this year's
+          quantities.</p>
+          <p>For each step, enter your answer and click <strong>Check
+          Answer</strong>. You can type answers with or without <strong>$</strong>,
+          commas or <strong>%</strong>. If your answer is incorrect you get a
+          hint, and then <strong>Show solution</strong> becomes available.</p>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+<main id="main-content" class="lab-wrap">
+
+  <!-- ── Card 1: Meet the economy ──────────────────────────────── -->
+  <section class="card" aria-labelledby="c1Title">
+    <h2 id="c1Title">Meet the economy</h2>
+    <div class="table-wrap" role="region" aria-label="Output and prices table" tabindex="0">
+      <table class="data" style="max-width:620px;">
+        <caption>Quantities (Q) and prices (P) in each year</caption>
+        <thead><tr><th scope="col">Good</th><th scope="col">Q&nbsp;2024</th>
+          <th scope="col">P&nbsp;2024</th><th scope="col">Q&nbsp;2025</th>
+          <th scope="col">P&nbsp;2025</th></tr></thead>
+        <tbody id="econBody"></tbody>
+      </table>
+    </div>
+    <p>This economy makes two goods. 2024 is the base year. The GDP deflator
+    compares the value of this year's output at this year's prices with its
+    value at base-year prices. The only difference between the two is
+    <strong>prices</strong>.</p>
+  </section>
+
+  <!-- ── Card 2: Step 1 ────────────────────────────────────────── -->
+  <section class="card" aria-labelledby="c2Title">
+    <div class="step-label">Step 1</div>
+    <h2 id="c2Title">Nominal and real GDP in 2025</h2>
+    <div id="qs1"></div>
+    <div aria-live="polite" aria-atomic="true" id="baseNote"></div>
+  </section>
+
+  <!-- ── Card 3: Step 2 ────────────────────────────────────────── -->
+  <section class="card" aria-labelledby="c3Title">
+    <div class="step-label">Step 2</div>
+    <h2 id="c3Title">The GDP deflator</h2>
+    <p class="lock-note" id="c3Lock">Finish Step 1 to unlock this step.</p>
+    <div id="c3Body" class="hidden">
+      <div class="formula">
+        <span aria-hidden="true">GDP Deflator = 100 ×</span>
+        <span class="frac" aria-hidden="true">
+          <span class="num">Nominal GDP</span>
+          <span class="den">Real GDP</span>
+        </span>
+        <span class="sr-only">GDP Deflator equals 100 times nominal GDP divided
+        by real GDP.</span>
+      </div>
+      <p>Round to 1 decimal place.</p>
+      <div id="qs2"></div>
+    </div>
+  </section>
+
+  <!-- ── Card 4: Step 3 ────────────────────────────────────────── -->
+  <section class="card" aria-labelledby="c4Title">
+    <div class="step-label">Step 3</div>
+    <h2 id="c4Title">The inflation rate</h2>
+    <p class="lock-note" id="c4Lock">Finish Step 2 to unlock this step.</p>
+    <div id="c4Body" class="hidden">
+      <div class="formula">
+        <span aria-hidden="true">Inflation rate =</span>
+        <span class="frac" aria-hidden="true">
+          <span class="num">New − Old</span>
+          <span class="den">Old</span>
+        </span>
+        <span aria-hidden="true">× 100%, using the GDP deflator this year (New)
+        and last year (Old)</span>
+        <span class="sr-only">The inflation rate equals New minus Old, divided by
+        Old, times 100 percent, using the GDP deflator this year as New and the
+        GDP deflator last year as Old.</span>
+      </div>
+      <p>Give each answer as a percent, rounded to 1 decimal place.</p>
+      <div id="qs3"></div>
+    </div>
+  </section>
+
+  <!-- ── Summary table ─────────────────────────────────────────── -->
+  <section class="card" aria-labelledby="sumTitle">
+    <h2 id="sumTitle">Summary of results</h2>
+    <p class="note">This table fills in as you complete each step.</p>
+    <div class="table-wrap" role="region" aria-label="Summary table" tabindex="0">
+      <table class="data" style="max-width:620px;">
+        <thead><tr><th scope="col">Year</th><th scope="col">Nominal GDP</th>
+          <th scope="col">Real GDP</th><th scope="col">GDP deflator</th>
+          <th scope="col">Inflation rate</th></tr></thead>
+        <tbody id="sumBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ── Card 5: Why the 2025 quantities? ──────────────────────── -->
+  <section class="card" aria-labelledby="c5Title">
+    <h2 id="c5Title">Why the 2025 quantities?</h2>
+    <p class="lock-note" id="c5Lock">Finish Step 3 to unlock this card.</p>
+    <div id="c5Body" class="hidden">
+      <p class="tap-prompt" id="tapPrompt">Real GDP in 2025 values the
+      <strong>2025</strong> quantities at 2024 prices. Why use 2025's quantities,
+      and not 2024's?</p>
+      <div class="tap-group" role="group" aria-labelledby="tapPrompt" id="tapGroup"></div>
+      <div id="tapLive" aria-live="polite" aria-atomic="true">
+        <div id="tapFb" class="feedback hidden" tabindex="-1"></div>
+      </div>
+      <div class="keyresult hidden" id="keyResult">
+        <strong>CPI vs. GDP deflator.</strong> The CPI prices a fixed base-year
+        basket. The GDP deflator uses this year's output, so its basket changes
+        every year.
+      </div>
+    </div>
+  </section>
+
+  <!-- Announces newly unlocked steps to screen readers -->
+  <div class="sr-only" role="status" id="unlockStatus"></div>
+
+</main>
+
+<footer>
+  <div class="lab-wrap">
+    <div class="footer-inner">
+      <span>ECON 002 — Principles of Macroeconomics</span>
+      <span>interactiveecon.github.io</span>
+    </div>
+  </div>
+</footer>
+
+<script src="/assets/session.js"></script>
+<script src="/assets/discussion-modal.js"></script>
+<script src="/assets/discussion-pdf.js"></script>
+<script>
+(function(){
+'use strict';
+
+const LAB_ID    = 'gdp-deflator';
+const LAB_LABEL = 'Same Economy, New Prices';
+
+function $(id){ return document.getElementById(id); }
+
+/* ─────────────────────────────────────────────────────────────────
+   Number helpers
+   ───────────────────────────────────────────────────────────────── */
+function fmtMoney(v){ return '$' + v.toLocaleString('en-US', { maximumFractionDigits: 2 }); }
+function fmtNum(v){ return String(+v.toFixed(2)).replace('-', '−'); }
+
+/* Parse a typed number: accepts $, commas, %, spaces and a Unicode minus. */
+function parseNum(str){
+  const raw = String(str == null ? '' : str).trim();
+  const hadPct = /%/.test(raw);
+  const clean = raw.replace(/[$,%\s]/g, '').replace(/[−–]/g, '-');
+  if(!/^-?(\d+\.?\d*|\.\d+)$/.test(clean)) return { v: NaN, hadPct };
+  return { v: parseFloat(clean), hadPct };
+}
+function near(v, target, tol){ return Math.abs(v - target) <= tol + 1e-9; }
+
+/* ─────────────────────────────────────────────────────────────────
+   The economy (the notes' example; 2024 is the base year)
+   ───────────────────────────────────────────────────────────────── */
+const GOODS = [
+  { name: 'Apples',      q: { 2024: 500, 2025: 600 }, p: { 2024: 2,     2025: 3 } },
+  { name: 'Orange BMWs', q: { 2024: 3,   2025: 4 },   p: { 2024: 20000, 2025: 25000 } }
+];
+/* Value of one year's quantities at another year's prices */
+function value(qYear, pYear){ return GOODS.reduce((s, g) => s + g.q[qYear] * g.p[pYear], 0); }
+
+const GDP24  = value(2024, 2024);          // 61,000 (nominal = real in the base year)
+const NOM25  = value(2025, 2025);          // 101,800
+const REAL25 = value(2025, 2024);          // 81,200
+const DEFL25_EXACT = 100 * NOM25 / REAL25; // 125.369…
+const DEFL24 = 100;
+const DEFL25 = Math.round(DEFL25_EXACT * 10) / 10;                // 125.4
+const DEFL26 = 131.67;                                            // given in Step 3
+const INFL25 = 100 * (DEFL25 - DEFL24) / DEFL24;                  // 25.4
+const INFL26 = 100 * (DEFL26 - DEFL25) / DEFL25;                  // 5
+
+/* ─────────────────────────────────────────────────────────────────
+   Questions. kind: money (exact), index (±0.05), pct (±0.05 points)
+   hints: targeted feedback for known wrong answers; general: otherwise
+   ───────────────────────────────────────────────────────────────── */
+const QS = [
+  { id: 'nom25', step: 1, kind: 'money', answer: NOM25,
+    label: 'Nominal GDP in 2025 <span class="detail">(2025 quantities × 2025 prices)</span>',
+    hints: [
+      { v: 76500, text: 'That uses the 2024 quantities. Nominal GDP in 2025 uses the quantities produced in 2025.' },
+      { v: 81200, text: 'That uses 2024 prices. Nominal GDP uses this year\'s prices.' },
+      { v: 61000, text: 'That is 2024\'s nominal GDP. Use 2025\'s quantities and prices.' }
+    ],
+    general: 'Multiply each good\'s 2025 quantity by its 2025 price, then add the two goods.',
+    solution: '600 × $3 + 4 × $25,000 = $1,800 + $100,000 = $101,800' },
+
+  { id: 'real25', step: 1, kind: 'money', answer: REAL25,
+    label: 'Real GDP in 2025 <span class="detail">(2025 quantities × 2024 prices)</span>',
+    hints: [
+      { v: 101800, text: 'That is nominal GDP. Real GDP values 2025\'s quantities at base-year (2024) prices.' },
+      { v: 61000, text: 'That is 2024\'s output. Real GDP in 2025 uses the quantities produced in 2025.' }
+    ],
+    general: 'Multiply each good\'s 2025 quantity by its 2024 price, then add the two goods.',
+    solution: '600 × $2 + 4 × $20,000 = $1,200 + $80,000 = $81,200' },
+
+  { id: 'defl24', step: 2, kind: 'index', answer: DEFL24,
+    label: 'GDP deflator in 2024',
+    hints: [],
+    general: 'In the base year, nominal and real GDP are the same. What is any number divided by itself, times 100?',
+    solution: '100 × $61,000 ÷ $61,000 = 100',
+    plain: 'In the base year, nominal and real GDP are equal, so the deflator is 100 × 1 = 100.' },
+
+  { id: 'defl25', step: 2, kind: 'index', answer: DEFL25,
+    label: 'GDP deflator in 2025',
+    hints: [
+      { v: 79.76, tol: 0.05, text: 'The ratio is upside down. Put nominal GDP on top.' },
+      { v: 1.254, tol: 0.0005, text: 'Multiply by 100.' }
+    ],
+    general: 'Divide 2025\'s nominal GDP by 2025\'s real GDP, then multiply by 100.',
+    solution: '100 × $101,800 ÷ $81,200 = 100 × 1.254 = 125.4' },
+
+  { id: 'infl25', step: 3, kind: 'pct', answer: INFL25,
+    label: 'Inflation from 2024 to 2025',
+    hints: [
+      { v: 125.4, tol: 0.05, text: 'That is the price level in 2025. Inflation is its percentage change: (New − Old) ÷ Old.' }
+    ],
+    general: 'Use (New − Old) ÷ Old, with the 2025 deflator as New and the 2024 deflator as Old. Then write it as a percent.',
+    solution: '(125.4 − 100) ÷ 100 = 0.254 = 25.4%' },
+
+  { id: 'infl26', step: 3, kind: 'pct', answer: INFL26,
+    label: 'Suppose the deflator rises from 125.4 in 2025 to 131.67 in 2026. What is inflation in 2026?',
+    hints: [
+      { v: 31.67, tol: 0.05, text: 'That compares 2026 with the base year. Inflation in 2026 compares 2026 with 2025.' },
+      { v: 6.27, tol: 0.05, text: 'You found the change in index points. Divide by the old deflator, 125.4.' }
+    ],
+    general: 'Use (New − Old) ÷ Old, with the 2026 deflator as New and the 2025 deflator as Old. Then write it as a percent.',
+    solution: '(131.67 − 125.4) ÷ 125.4 = 6.27 ÷ 125.4 = 0.05 = 5%' }
+];
+const Q = Object.fromEntries(QS.map(q => [q.id, q]));
+
+/* Pure check, so the self-test can call it.
+   Returns { ok, v, decimal, hint }; v is the answer in the question's units. */
+function diagnose(q, p){
+  let v = p.v, decimal = false;
+  const tol = q.kind === 'money' ? 0.005 : 0.05;
+  // Inflation typed as a decimal (0.254) is read as a percent (25.4)
+  if(q.kind === 'pct' && !p.hadPct && Math.abs(v) < 1){ v *= 100; decimal = true; }
+  if(near(v, q.answer, tol)) return { ok: true, v, decimal, hint: '' };
+  const h = q.hints.find(x => near(v, x.v, x.tol == null ? 0.005 : x.tol));
+  return { ok: false, v, decimal, hint: h ? h.text : q.general };
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   Questions: render, check, reveal
+   ───────────────────────────────────────────────────────────────── */
+const prog = Object.fromEntries(QS.map(q => [q.id, null]));   // null | 'correct' | 'revealed'
+
+const SYM = {
+  correct:   '<span class="symbol" aria-hidden="true">✓</span>',
+  incorrect: '<span class="symbol" aria-hidden="true">✗</span>',
+  hint:      '<span class="symbol" aria-hidden="true">?</span>',
+  info:      '<span class="symbol" aria-hidden="true">=</span>'
+};
+
+function questionHTML(q){
+  return '<div class="q-block">' +
+    '<div class="input-row"><label for="in_' + q.id + '">' + q.label + '</label>' +
+    '<span><input class="num-input" id="in_' + q.id + '" type="text" inputmode="decimal" autocomplete="off"' +
+    ' aria-describedby="fb_' + q.id + '"/>' + (q.kind === 'pct' ? ' <span class="unit">%</span>' : '') + '</span>' +
+    '<button type="button" class="primary-btn" id="chk_' + q.id + '">Check Answer</button>' +
+    '<button type="button" class="option-btn" id="sol_' + q.id + '" disabled>Show solution</button>' +
+    '<span id="badge_' + q.id + '"></span></div>' +
+    '<div aria-live="polite" aria-atomic="true">' +
+    '<div id="fb_' + q.id + '" class="feedback hidden" tabindex="-1"></div>' +
+    '<div id="wk_' + q.id + '" class="worked hidden"></div></div></div>';
+}
+
+function renderQuestions(){
+  [1, 2, 3].forEach(s => {
+    $('qs' + s).innerHTML = QS.filter(q => q.step === s).map(questionHTML).join('');
+  });
+  QS.forEach(q => {
+    $('chk_' + q.id).addEventListener('click', () => check(q));
+    $('sol_' + q.id).addEventListener('click', () => reveal(q));
+    $('in_' + q.id).addEventListener('keydown', e => {
+      if(e.key === 'Enter'){ e.preventDefault(); check(q); }
+    });
+  });
+}
+
+function showFb(el, kind, html){
+  el.className = 'feedback ' + kind;
+  el.innerHTML = html;
+}
+function display(q, v){ return q.kind === 'money' ? fmtMoney(v) : fmtNum(v); }
+
+function finish(q, status, v){
+  prog[q.id] = status;
+  const inp = $('in_' + q.id);
+  inp.value = display(q, v);
+  inp.disabled = true;
+  inp.removeAttribute('aria-invalid');
+  $('chk_' + q.id).disabled = true;
+  $('sol_' + q.id).disabled = true;
+  $('badge_' + q.id).innerHTML = '<span class="badge ' + status + '">' +
+    (status === 'correct' ? '✓ Correct' : '• Revealed') + '</span>';
+  const wk = $('wk_' + q.id);
+  wk.innerHTML = '<span class="eq">' + q.solution + '</span>' +
+    (q.plain ? '<br><span class="plain">' + q.plain + '</span>' : '');
+  wk.classList.remove('hidden');
+  updateFlow();
+  $('fb_' + q.id).focus({ preventScroll: true });   // the button just used is now disabled
+}
+
+function check(q){
+  if(prog[q.id]) return;
+  const inp = $('in_' + q.id), fb = $('fb_' + q.id);
+  const p = parseNum(inp.value);
+  if(isNaN(p.v)){
+    inp.setAttribute('aria-invalid', 'true');
+    showFb(fb, 'hint', SYM.hint + 'Enter a number.');
+    return;
+  }
+  const r = diagnose(q, p);
+  if(r.ok){
+    showFb(fb, 'correct', SYM.correct + '<strong>Correct.</strong>' + (r.decimal
+      ? ' You entered a decimal; as a percent that\'s ' + fmtNum(r.v) + '%.' : ''));
+    finish(q, 'correct', r.v);
+  } else {
+    inp.setAttribute('aria-invalid', 'true');
+    $('sol_' + q.id).disabled = false;
+    showFb(fb, 'incorrect', SYM.incorrect + '<strong>Not quite.</strong> ' + r.hint +
+      ' Try again, or use <strong>Show solution</strong>.');
+  }
+}
+function reveal(q){
+  showFb($('fb_' + q.id), 'info', SYM.info + '<strong>Solution.</strong>');
+  finish(q, 'revealed', q.answer);
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   Flow: unlock cards, fill the summary table
+   ───────────────────────────────────────────────────────────────── */
+function stepDone(s){ return QS.every(q => q.step !== s || prog[q.id]); }
+
+const UNLOCKS = [
+  { after: 1, card: 'c3', say: 'Step 2, the GDP deflator, is unlocked.' },
+  { after: 2, card: 'c4', say: 'Step 3, the inflation rate, is unlocked.' },
+  { after: 3, card: 'c5', say: 'The last question is unlocked.' }
+];
+function updateFlow(){
+  UNLOCKS.forEach(u => {
+    if(!stepDone(u.after) || !$(u.card + 'Body').classList.contains('hidden')) return;
+    $(u.card + 'Lock').classList.add('hidden');
+    $(u.card + 'Body').classList.remove('hidden');
+    $('unlockStatus').textContent = u.say;
+  });
+  if(stepDone(1) && !$('baseNote').firstChild)
+    $('baseNote').innerHTML = '<p class="note">In 2024, the base year, nominal and real GDP are the same: ' +
+      fmtMoney(GDP24) + '.</p>';
+  renderSummary();
+}
+
+function renderSummary(){
+  const pend = '<span class="pending"><span aria-hidden="true">…</span><span class="sr-only">not yet found</span></span>';
+  const cell = (done, text) => '<td>' + (done ? text : pend) + '</td>';
+  $('sumBody').innerHTML =
+    '<tr><th scope="row">2024</th>' +
+    cell(stepDone(1), fmtMoney(GDP24)) + cell(stepDone(1), fmtMoney(GDP24)) +
+    cell(prog.defl24, fmtNum(DEFL24)) +
+    '<td><span aria-hidden="true">—</span><span class="sr-only">not applicable</span></td></tr>' +
+    '<tr><th scope="row">2025</th>' +
+    cell(prog.nom25, fmtMoney(NOM25)) + cell(prog.real25, fmtMoney(REAL25)) +
+    cell(prog.defl25, fmtNum(DEFL25)) + cell(prog.infl25, fmtNum(INFL25) + '%') + '</tr>';
+}
+
+function renderEconomy(){
+  $('econBody').innerHTML = GOODS.map(g =>
+    '<tr><th scope="row">' + g.name + '</th>' + [2024, 2025].map(y =>
+      '<td>' + g.q[y].toLocaleString('en-US') + '</td><td>' + fmtMoney(g.p[y]) + '</td>').join('') +
+    '</tr>').join('');
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   Card 5: tap to answer (fixed order, unlimited tries)
+   ───────────────────────────────────────────────────────────────── */
+const TAP = {
+  prompt: 'Real GDP in 2025 values the 2025 quantities at 2024 prices. Why use 2025\'s quantities, and not 2024\'s?',
+  options: [
+    { text: 'Because 2024\'s quantities are not known',
+      fb: '<strong>Not quite ✗</strong> They are in the table. Think about what the deflator is trying to compare.' },
+    { text: 'So nominal and real GDP measure the same output, and differ only because of prices', correct: true,
+      fb: '<strong>Correct ✓</strong> The deflator\'s "basket" is whatever the economy produced this year, so it changes every year.' },
+    { text: 'So that the GDP deflator always equals 100',
+      fb: '<strong>Not quite ✗</strong> The deflator is 100 only in the base year. In 2025 it is 125.4.' },
+    { text: 'Because that is how the CPI does it',
+      fb: '<strong>Not quite ✗</strong> The CPI does the opposite: it keeps the base-year quantities every year.' }
+  ]
+};
+let tapFirst = null;   // the first option tried
+
+function renderTap(){
+  $('tapGroup').innerHTML = TAP.options.map((o, j) =>
+    '<button type="button" class="option-btn" aria-pressed="false" data-tap="' + j + '">' +
+    '<span class="tap-mark" aria-hidden="true"></span><span>' + o.text + '</span>' +
+    '<span class="sr-only tap-sr"></span></button>').join('');
+  const btns = Array.from($('tapGroup').querySelectorAll('[data-tap]'));
+  btns.forEach(b => b.addEventListener('click', () => {
+    const o = TAP.options[+b.getAttribute('data-tap')];
+    btns.forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+    showFb($('tapFb'), o.correct ? 'correct' : 'incorrect', o.fb);
+    b.classList.add(o.correct ? 'tap-right' : 'tap-wrong');
+    b.querySelector('.tap-mark').textContent = o.correct ? '✓' : '✗';
+    b.querySelector('.tap-sr').textContent = o.correct ? ' (correct answer)' : ' (not quite, try another)';
+    if(!tapFirst) tapFirst = o;
+    recordSession(o);
+    if(o.correct){
+      btns.forEach(x => { x.disabled = true; });
+      $('keyResult').classList.remove('hidden');
+      $('tapFb').focus({ preventScroll: true });     // keep focus off the now-disabled button
+    }
+  }));
+}
+
+function recordSession(last){
+  if(!window.Session || !Session.recordQuestion || !Session.recordLabDone) return;
+  Session.recordQuestion(LAB_ID, 0, TAP.prompt, tapFirst.text, !!tapFirst.correct, last.text, !!last.correct);
+  Session.recordLabDone(LAB_ID, LAB_LABEL, tapFirst.correct ? 1 : 0, last.correct ? 1 : 0, 1);
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   Self-test (?selftest)
+   ───────────────────────────────────────────────────────────────── */
+function selfTest(){
+  const fails = [];
+  let n = 0;
+  const is = (label, cond) => { n++; if(!cond) fails.push(label); };
+  const eq = (label, got, want, tol) => is(label + ': got ' + got + ', want ' + want, Math.abs(got - want) <= (tol || 1e-9));
+  const run = (id, s) => diagnose(Q[id], parseNum(s));
+
+  // The notes' numbers
+  eq('nominal GDP 2025', NOM25, 101800);
+  eq('real GDP 2025', REAL25, 81200);
+  eq('GDP 2024', GDP24, 61000);
+  eq('deflator 2025, unrounded', +DEFL25_EXACT.toFixed(2), 125.37);
+  eq('deflator 2025, rounded', DEFL25, 125.4);
+  eq('inflation 2025', INFL25, 25.4, 1e-6);
+  eq('inflation 2026', INFL26, 5, 1e-6);
+
+  // The wrong answers the hints describe
+  eq('2024 quantities at 2025 prices', value(2024, 2025), 76500);
+  eq('upside-down ratio', +(100 * REAL25 / NOM25).toFixed(2), 79.76);
+  eq('change since the base year', +(DEFL26 - DEFL24).toFixed(2), 31.67);
+  eq('change in index points', +(DEFL26 - DEFL25).toFixed(2), 6.27);
+
+  // Right answers, in every accepted form
+  [['nom25', ['101800', '$101,800', '101,800.00']], ['real25', ['81200', '$81,200', '$ 81,200']],
+   ['defl24', ['100', '100.0']], ['defl25', ['125.37', '125.4', '125.3694']],
+   ['infl25', ['25.4', '25.4%', '25.37', '0.254', '.254']], ['infl26', ['5', '5%', '5.00', '0.05']]
+  ].forEach(([id, forms]) => forms.forEach(s => is(id + ' accepts ' + s, run(id, s).ok)));
+  is('0.254 flagged as a decimal', run('infl25', '0.254').decimal);
+  is('25.4 not flagged as a decimal', !run('infl25', '25.4').decimal);
+
+  // Just outside the tolerances
+  [['nom25', '101801'], ['real25', '81199'], ['defl24', '100.1'], ['defl25', '125.3'], ['defl25', '125.5'],
+   ['infl25', '25.3'], ['infl25', '0.254%'], ['infl26', '5.1']
+  ].forEach(([id, s]) => is(id + ' rejects ' + s, !run(id, s).ok));
+  ['', 'abc', '1.2.3'].forEach(s => is('parser rejects "' + s + '"', isNaN(parseNum(s).v)));
+
+  // Every targeted hint fires for its value; anything else gets the general hint
+  const EXPECT = {
+    nom25:  { '76,500': 'That uses the 2024 quantities', '$81,200': 'That uses 2024 prices', '61000': 'That is 2024\'s nominal GDP' },
+    real25: { '101,800': 'That is nominal GDP', '61,000': 'That is 2024\'s output' },
+    defl25: { '79.76': 'The ratio is upside down', '79.8': 'The ratio is upside down', '1.254': 'Multiply by 100.', '1.2537': 'Multiply by 100.' },
+    infl25: { '125.4': 'That is the price level', '125.37': 'That is the price level' },
+    infl26: { '31.67': 'That compares 2026 with the base year', '0.3167': 'That compares 2026 with the base year',
+              '6.27': 'You found the change in index points' }
+  };
+  Object.keys(EXPECT).forEach(id => Object.keys(EXPECT[id]).forEach(s => {
+    const r = run(id, s);
+    is(id + ' hint for ' + s, !r.ok && r.hint.indexOf(EXPECT[id][s]) === 0);
+  }));
+  QS.forEach(q => {
+    q.hints.forEach(h => is(q.id + ' hint value ' + h.v, diagnose(q, { v: h.v, hadPct: false }).hint === h.text));
+    is(q.id + ' general hint', run(q.id, '12345').hint === q.general);
+  });
+  is('one correct choice', TAP.options.filter(o => o.correct).length === 1);
+
+  fails.forEach(f => console.error('[selftest] FAIL', f));
+  console.log(fails.length ? '[selftest] FAILED (' + fails.length + ' of ' + n + ')'
+                           : '[selftest] PASS: ' + n + ' checks (numbers, answer forms, tolerances, hints)');
+  return { ok: !fails.length, checks: n, fails };
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   Init
+   ───────────────────────────────────────────────────────────────── */
+renderEconomy();
+renderQuestions();
+renderTap();
+renderSummary();
+if(/[?&]selftest\b/.test(location.search)) window.__selftest = selfTest();
+
+})();
+</script>
+</body>
+</html>

@@ -133,7 +133,6 @@
     .primary-btn:hover{background:#264d68;}
     .primary-btn:disabled{opacity:.4;cursor:not-allowed;}
     .btn-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center;}
-    .shock-group{display:flex;flex-wrap:wrap;gap:8px;}
 
     /* ── Cards / text ──────────────────────────────────────────── */
     .card{background:var(--panel);border:1px solid var(--line);
@@ -271,24 +270,19 @@
       gap:6px 16px;font-size:0.8125rem;color:var(--ink-2);}
     .legend li{display:flex;align-items:center;gap:6px;}
 
-    /* ── What-if readout ───────────────────────────────────────── */
-    .readout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px;}
-    @media(max-width:700px){.readout{grid-template-columns:1fr;}}
-    .ro{padding:10px 12px;border-radius:12px;background:rgba(246,242,234,.7);border:1px solid var(--line);}
-    .ro-k{font-size:0.6875rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
-    .ro-v{font-family:var(--font-serif);font-size:1.25rem;font-weight:700;color:var(--ink);}
-    .ro-was{font-size:0.8125rem;color:var(--ink-2);}
-    .slider-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0 0;}
-    .slider-row label{font-weight:700;font-size:0.9375rem;color:var(--ink);}
-    .slider-row input[type=range]{flex:1 1 220px;min-width:0;accent-color:var(--accent);}
-    .slider-val{font-weight:800;font-size:0.9375rem;color:var(--ink);min-width:12ch;}
-
     /* ── Check your understanding ──────────────────────────────── */
     .cyu-q{border-top:1px solid var(--line);padding-top:14px;margin-top:14px;}
     .cyu-q:first-of-type{border-top:none;margin-top:4px;padding-top:4px;}
     .cyu-prompt{font-weight:700;color:var(--ink);line-height:1.5;margin:0 0 8px;font-size:0.9375rem;}
     .mc-group{display:flex;flex-direction:column;gap:6px;align-items:stretch;}
     .mc-group .option-btn{text-align:left;font-weight:600;font-size:0.875rem;line-height:1.4;}
+
+    /* ── Phone tap targets: at least 44px tall ─────────────────── */
+    @media(max-width:700px){
+      .option-btn,.primary-btn,.num-input,.money-input,
+      .instructions-box summary.instructions-toggle{min-height:44px;}
+      .crumb-link{display:inline-flex;align-items:center;min-height:44px;}
+    }
   </style>
 </head>
 <body>
@@ -314,8 +308,8 @@
           from the lecture example yourself, with 2023 as the base year.</p>
           <p>You will be asked to answer the following questions:</p>
           <ol>
-            <li><strong>Step 1: Cost of the basket.</strong> Fill in the 2023
-            receipt line by line, then total the 2024 and 2025 receipts.</li>
+            <li><strong>Step 1: Cost of the basket.</strong> Find the total
+            cost of the basket in 2023, 2024 and 2025.</li>
             <li><strong>Step 2: The CPI.</strong> Turn each year's cost of the
             basket into an index with 2023 = 100.</li>
             <li><strong>Step 3: The inflation rate.</strong> Find the percent
@@ -370,9 +364,9 @@
   <section class="card" aria-labelledby="c2Title">
     <div class="step-label">Step 1</div>
     <h2 id="c2Title">Cost of the basket</h2>
-    <p>Here are the receipts for the same cart in each year. For 2023, fill in
-    every line and the total. For 2024 and 2025, only the total is needed. Use
-    <strong>Show line items</strong> if you want to check your work line by line.</p>
+    <p>Here are the receipts for the same cart in each year. Enter the
+    total cost of the basket for each year. Use <strong>Show line items</strong>
+    if you want to check your work line by line.</p>
     <div class="receipts" id="receipts"></div>
 
     <div id="spendBlock" class="hidden" style="margin-top:16px;">
@@ -452,25 +446,6 @@
     <div id="c5Body" class="hidden"></div>
   </section>
 
-  <!-- ── Card 6: What if? ──────────────────────────────────────── -->
-  <section class="card" aria-labelledby="c6Title">
-    <h2 id="c6Title">What if?</h2>
-    <p class="lock-note" id="c6Lock">Finish Step 3 to unlock this card.</p>
-    <div id="c6Body" class="hidden">
-      <p><strong>Try raising gas by 20%. Then reset and raise entertainment by 20%.
-      Which moved the CPI more?</strong> The next lab explains why.</p>
-      <div class="shock-group" role="group" aria-label="Choose the good whose 2025 price changes" id="wiGroup"></div>
-      <div class="slider-row">
-        <label for="wiSlider" id="wiLabel">2025 price of gas</label>
-        <input type="range" id="wiSlider" min="-30" max="50" step="1" value="0"
-               aria-describedby="wiVal"/>
-        <span class="slider-val" id="wiVal">+0%</span>
-        <button type="button" class="option-btn" id="wiReset">Reset slider</button>
-      </div>
-      <div class="readout" id="wiReadout" aria-live="polite" aria-atomic="true"></div>
-    </div>
-  </section>
-
   <!-- ── Check your understanding ──────────────────────────────── -->
   <section class="card" aria-labelledby="cyuTitle">
     <h2 id="cyuTitle">Check your understanding</h2>
@@ -534,10 +509,6 @@ function fmtMoney(v, forceCents){
 }
 function f2(x){ return round2(x).toFixed(2); }
 function fmtPct(x){ const r = round2(x); return (r < 0 ? '−' : '') + Math.abs(r).toFixed(2) + '%'; }
-function signed(x, digits){
-  const r = +x.toFixed(digits == null ? 2 : digits);
-  return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r).toFixed(digits == null ? 2 : digits);
-}
 
 /* Parse a typed number: accepts $, commas, %, spaces and a Unicode minus. */
 function parseNum(str){
@@ -632,7 +603,6 @@ function randomCart(){
    Targeted hints (pure functions so the self-test can call them)
    ───────────────────────────────────────────────────────────────── */
 const HINTS = {
-  line:        'Multiply the base-year quantity by this year\'s price.',
   missingLine: 'Check that you added all four lines.',
   baseTotal:   'That\'s the 2023 total. Price the same quantities at this year\'s prices.',
   total:       'Multiply each base-year quantity by this year\'s price, then add the four lines. Use the same quantities every year.',
@@ -647,7 +617,6 @@ const HINTS = {
   infl:        'Use (New − Old) ÷ Old with this year\'s CPI as New and last year\'s CPI as Old, then write it as a percent.'
 };
 
-function diagLine(v, c, y, k){ return moneyOk(v, c.L[y][k]) ? 'ok' : 'line'; }
 function diagTotal(v, c, y){
   if(moneyOk(v, c.B[y])) return 'ok';
   if(GOODS.some(g => moneyOk(c.B[y] - c.L[y][g.k], v))) return 'missingLine';
@@ -715,11 +684,10 @@ let prog, wrong;
 
 function resetProgress(){
   prog = {
-    line: {}, tot: { 2023: null, 2024: null, 2025: null },
+    tot: { 2023: null, 2024: null, 2025: null },
     cpi: { 2023: null, 2024: null, 2025: null },
     pi: { 2024: null, 2025: null }
   };
-  GOODS.forEach(g => { prog.line[g.k] = null; });
   wrong = { r2023: 0, r2024: 0, r2025: 0, cpi2023: 0, cpi2024: 0, cpi2025: 0, pi2024: 0, pi2025: 0 };
 }
 
@@ -729,7 +697,7 @@ function generateParams(){
   mode = 'random';
 }
 
-function step1Done(){ return YEARS.every(y => prog.tot[y]) && GOODS.every(g => prog.line[g.k]); }
+function step1Done(){ return YEARS.every(y => prog.tot[y]); }
 function step2Done(){ return YEARS.every(y => prog.cpi[y]); }
 function step3Done(){ return prog.pi[2024] && prog.pi[2025]; }
 
@@ -760,28 +728,17 @@ function receiptHTML(y){
     h += '<li class="rline"><span class="rl-name"><span class="swatch" style="background:' + g.color +
       '" aria-hidden="true"></span>' + g.name + '</span>' +
       '<span class="rl-calc">' + g.q.toLocaleString('en-US') + ' × ' + priceStr(g.k, p) + ' =</span>' +
-      '<span class="rl-amt">';
-    if(base){
-      h += '<label class="sr-only" for="ln' + g.k + '">2023 ' + g.name + ' line amount: ' +
-        g.q + ' times ' + priceStr(g.k, p) + '</label>' +
-        '<input class="money-input" id="ln' + g.k + '" type="text" inputmode="decimal" autocomplete="off"' +
-        ' aria-describedby="rcptFb2023"/><span class="mark" id="lnMark' + g.k + '" aria-hidden="true"></span>';
-    } else {
-      h += '<span class="ghost li-amt' + y + ' hidden">' + fmtMoney(cart.L[y][g.k]) + '</span>' +
-        '<span class="ghost li-blank' + y + '" aria-hidden="true">····</span>';
-    }
-    h += '</span></li>';
+      '<span class="rl-amt"><span class="ghost li-amt' + y + ' hidden">' + fmtMoney(cart.L[y][g.k]) + '</span>' +
+      '<span class="ghost li-blank' + y + '" aria-hidden="true">····</span></span></li>';
   });
   h += '</ul><div class="rcpt-total"><label for="tot' + y + '">TOTAL</label>' +
     '<span class="rl-amt"><input class="money-input" id="tot' + y + '" type="text" inputmode="decimal"' +
     ' autocomplete="off" aria-describedby="rcptFb' + y + '"/><span class="mark" id="totMark' + y +
     '" aria-hidden="true"></span></span></div>' +
     '<div class="btn-row"><button type="button" class="primary-btn" id="rcptCheck' + y + '">Check Answer</button>' +
-    '<button type="button" class="option-btn" id="rcptSol' + y + '" disabled>Show solution</button>';
-  if(!base){
-    h += '<button type="button" class="option-btn" id="rcptLines' + y + '" aria-expanded="false">Show line items</button>';
-  }
-  h += '</div><div id="rcptFb' + y + '" class="feedback hidden" aria-live="polite" aria-atomic="true"></div></section>';
+    '<button type="button" class="option-btn" id="rcptSol' + y + '" disabled>Show solution</button>' +
+    '<button type="button" class="option-btn" id="rcptLines' + y + '" aria-expanded="false">Show line items</button>' +
+    '</div><div id="rcptFb' + y + '" class="feedback hidden" aria-live="polite" aria-atomic="true"></div></section>';
   return h;
 }
 
@@ -790,20 +747,17 @@ function renderReceipts(){
   YEARS.forEach(y => {
     $('rcptCheck' + y).addEventListener('click', () => checkReceipt(y));
     $('rcptSol' + y).addEventListener('click', () => revealReceipt(y));
-    const fields = y === 2023 ? GOODS.map(g => $('ln' + g.k)).concat([$('tot' + y)]) : [$('tot' + y)];
-    fields.forEach(inp => inp.addEventListener('keydown', e => {
+    $('tot' + y).addEventListener('keydown', e => {
       if(e.key === 'Enter'){ e.preventDefault(); checkReceipt(y); }
-    }));
-    if(y !== 2023){
-      $('rcptLines' + y).addEventListener('click', () => {
-        const btn = $('rcptLines' + y);
-        const open = btn.getAttribute('aria-expanded') !== 'true';
-        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-        btn.textContent = open ? 'Hide line items' : 'Show line items';
-        document.querySelectorAll('.li-amt' + y).forEach(el => el.classList.toggle('hidden', !open));
-        document.querySelectorAll('.li-blank' + y).forEach(el => el.classList.toggle('hidden', open));
-      });
-    }
+    });
+    $('rcptLines' + y).addEventListener('click', () => {
+      const btn = $('rcptLines' + y);
+      const open = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btn.textContent = open ? 'Hide line items' : 'Show line items';
+      document.querySelectorAll('.li-amt' + y).forEach(el => el.classList.toggle('hidden', !open));
+      document.querySelectorAll('.li-blank' + y).forEach(el => el.classList.toggle('hidden', open));
+    });
   });
 }
 
@@ -830,56 +784,33 @@ function lockField(inp, markEl, status, value){
 }
 
 function checkReceipt(y){
-  const fb = $('rcptFb' + y);
-  const items = [];
-  if(y === 2023){
-    GOODS.forEach(g => { if(!prog.line[g.k]) items.push({ kind: 'line', k: g.k, inp: $('ln' + g.k), mark: $('lnMark' + g.k) }); });
-  }
-  if(!prog.tot[y]) items.push({ kind: 'tot', inp: $('tot' + y), mark: $('totMark' + y) });
-  if(!items.length) return;
-  const parsed = items.map(it => parseNum(it.inp.value));
-  if(parsed.some(p => isNaN(p.v))){
-    showFb(fb, 'hint', SYM.hint + (y === 2023
-      ? 'Enter a dollar amount in every box. You can include $ and commas.'
-      : 'Enter the total cost of the basket. You can include $ and commas.'));
-    items.forEach((it, i) => { if(isNaN(parsed[i].v)) it.inp.setAttribute('aria-invalid', 'true'); });
+  if(prog.tot[y]) return;
+  const fb = $('rcptFb' + y), inp = $('tot' + y), mark = $('totMark' + y);
+  const p = parseNum(inp.value);
+  if(isNaN(p.v)){
+    showFb(fb, 'hint', SYM.hint + 'Enter the total cost of the basket. You can include $ and commas.');
+    inp.setAttribute('aria-invalid', 'true');
     return;
   }
-  const hintKeys = [];
-  let allOk = true;
-  items.forEach((it, i) => {
-    const v = parsed[i].v;
-    const d = it.kind === 'line' ? diagLine(v, cart, y, it.k) : diagTotal(v, cart, y);
-    if(d === 'ok'){
-      if(it.kind === 'line'){ prog.line[it.k] = 'correct'; lockField(it.inp, it.mark, 'correct', fmtMoney(v)); }
-      else { prog.tot[y] = 'correct'; lockField(it.inp, it.mark, 'correct', fmtMoney(v)); }
-    } else {
-      allOk = false;
-      it.inp.setAttribute('aria-invalid', 'true');
-      setMark(it.mark, 'no');
-      if(hintKeys.indexOf(d) < 0) hintKeys.push(d);
-    }
-  });
-  if(allOk){
+  const d = diagTotal(p.v, cart, y);
+  if(d === 'ok'){
+    prog.tot[y] = 'correct';
+    lockField(inp, mark, 'correct', fmtMoney(p.v));
     showFb(fb, 'correct', SYM.correct + '<strong>Correct.</strong> The ' + y + ' cart costs <strong>' +
       fmtMoney(cart.B[y]) + '</strong>.');
   } else {
     wrong['r' + y]++;
+    inp.setAttribute('aria-invalid', 'true');
+    setMark(mark, 'no');
     $('rcptSol' + y).disabled = false;
-    showFb(fb, 'incorrect', SYM.incorrect + '<strong>Not quite.</strong> ' +
-      (items.length > 1 ? 'The boxes marked ✗ need another look. ' : '') +
-      hintKeys.map(k => HINTS[k]).join(' ') + ' Try again, or use <strong>Show solution</strong>.');
+    showFb(fb, 'incorrect', SYM.incorrect + '<strong>Not quite.</strong> ' + HINTS[d] +
+      ' Try again, or use <strong>Show solution</strong>.');
   }
   updateReceiptBadge(y);
   afterProgress();
 }
 
 function revealReceipt(y){
-  if(y === 2023){
-    GOODS.forEach(g => {
-      if(!prog.line[g.k]){ prog.line[g.k] = 'revealed'; lockField($('ln' + g.k), $('lnMark' + g.k), 'revealed', fmtMoney(cart.L[y][g.k])); }
-    });
-  }
   if(!prog.tot[y]){ prog.tot[y] = 'revealed'; lockField($('tot' + y), $('totMark' + y), 'revealed', fmtMoney(cart.B[y])); }
   $('rcptSol' + y).disabled = true;
   showFb($('rcptFb' + y), 'info', SYM.info + '<strong>Solution.</strong> ' +
@@ -889,13 +820,8 @@ function revealReceipt(y){
   afterProgress();
 }
 
-function receiptStatus(y){
-  const parts = [prog.tot[y]].concat(y === 2023 ? GOODS.map(g => prog.line[g.k]) : []);
-  if(parts.some(p => !p)) return null;
-  return parts.some(p => p === 'revealed') ? 'revealed' : 'correct';
-}
 function updateReceiptBadge(y){
-  const s = receiptStatus(y);
+  const s = prog.tot[y];
   const el = $('rcptBadge' + y);
   if(!s){ el.innerHTML = ''; return; }
   el.innerHTML = '<span class="rcpt-badge ' + s + '">' + (s === 'correct' ? '✓ Correct' : '• Revealed') + '</span>';
@@ -1054,14 +980,11 @@ function afterProgress(){
   $('cpiLater').classList.toggle('hidden', !prog.cpi[2023]);
   $('c4Lock').classList.toggle('hidden', s2);
   $('c4Body').classList.toggle('hidden', !s2);
-  ['c5', 'c6'].forEach(c => {
-    $(c + 'Lock').classList.toggle('hidden', s3);
-    $(c + 'Body').classList.toggle('hidden', !s3);
-  });
+  $('c5Lock').classList.toggle('hidden', s3);
+  $('c5Body').classList.toggle('hidden', !s3);
   if(s3) $('c5Body').innerHTML = fallStory(cart).html;
   renderSummary();
   if(s1) redraw();
-  if(s3) updateWhatIf();
 }
 
 function renderSummary(){
@@ -1185,52 +1108,6 @@ function redraw(){
 }
 
 /* ─────────────────────────────────────────────────────────────────
-   Card 6: What if?
-   ───────────────────────────────────────────────────────────────── */
-let wiGood = 'G';
-function renderWhatIfGroup(){
-  $('wiGroup').innerHTML = GOODS.map(g =>
-    '<button type="button" class="option-btn' + (g.k === wiGood ? ' active' : '') + '" aria-pressed="' +
-    (g.k === wiGood) + '" data-good="' + g.k + '">' + g.name + '</button>').join('');
-  const btns = Array.from($('wiGroup').querySelectorAll('button'));
-  btns.forEach(b => b.addEventListener('click', () => {
-    wiGood = b.getAttribute('data-good');
-    btns.forEach(x => {
-      const on = x === b;
-      x.classList.toggle('active', on);
-      x.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-    $('wiSlider').value = 0;
-    updateWhatIf();
-  }));
-}
-function whatIf(c, k, pct){
-  const p25 = c.P[2025][k] * (1 + pct / 100);
-  const B25 = round2(c.B[2025] - c.L[2025][k] + GOOD[k].q * p25);
-  const CPI25 = round2(100 * B25 / c.B[2023]);
-  const PI25 = round2(100 * (CPI25 - c.CPI[2024]) / c.CPI[2024]);
-  return { p25, B25, CPI25, PI25 };
-}
-function updateWhatIf(){
-  if(!cart) return;
-  const pct = +$('wiSlider').value, g = GOOD[wiGood];
-  const w = whatIf(cart, wiGood, pct);
-  $('wiLabel').textContent = '2025 price of ' + g.lower;
-  $('wiVal').textContent = (pct > 0 ? '+' : pct < 0 ? '−' : '+') + Math.abs(pct) + '% → ' + fmtMoney(w.p25, g.k !== 'R');
-  $('wiSlider').setAttribute('aria-valuetext', (pct >= 0 ? 'plus ' : 'minus ') + Math.abs(pct) +
-    ' percent, ' + g.lower + ' price ' + fmtMoney(w.p25, g.k !== 'R'));
-  $('wiReadout').innerHTML =
-    '<div class="ro"><div class="ro-k">2025 cost of the basket</div><div class="ro-v">' + fmtMoney(w.B25) +
-    '</div><div class="ro-was">was ' + fmtMoney(cart.B[2025]) + '</div></div>' +
-    '<div class="ro"><div class="ro-k">CPI 2025</div><div class="ro-v">' + f2(w.CPI25) +
-    '</div><div class="ro-was">was ' + f2(cart.CPI[2025]) + ' (' + signed(w.CPI25 - cart.CPI[2025]) + ' points)</div></div>' +
-    '<div class="ro"><div class="ro-k">Inflation 2025</div><div class="ro-v">' + fmtPct(w.PI25) +
-    '</div><div class="ro-was">was ' + fmtPct(cart.PI[2025]) + '</div></div>';
-}
-$('wiSlider').addEventListener('input', updateWhatIf);
-$('wiReset').addEventListener('click', () => { $('wiSlider').value = 0; updateWhatIf(); });
-
-/* ─────────────────────────────────────────────────────────────────
    Check your understanding
    ───────────────────────────────────────────────────────────────── */
 const QUESTIONS = [
@@ -1239,7 +1116,7 @@ const QUESTIONS = [
     prompt: 'Why does the CPI use the same quantities in every year?',
     options: [
       { text: 'Because consumers never change what they buy.',
-        fb: 'Consumers <em>do</em> change what they buy. That\'s a problem for the CPI, and it\'s covered in Lab C (Is the CPI Overstating Inflation?).' },
+        fb: 'Consumers <em>do</em> change what they buy. That\'s a problem for the CPI, and it\'s covered in "Is the CPI Overstating Inflation?"' },
       { text: 'So that changes in the cost of the basket reflect only changes in prices.', correct: true },
       { text: 'Because the BLS only collects quantity data once.',
         fb: 'Holding quantities fixed is a deliberate choice about what the index measures, not a data limitation.' },
@@ -1387,7 +1264,6 @@ function startOver(){
   renderReceipts();
   renderCPIQs();
   renderPIQs();
-  $('wiSlider').value = 0;
   afterProgress();
   redraw();
 }
@@ -1435,7 +1311,6 @@ function selfTest(){
   is('0.0483 flagged decimal', inflCheck(parseNum('0.0483'), L.PI[2025]).decimal);
 
   // Targeted hints (lecture example)
-  is('hint line', diagLine(14000, L, 2023, 'R') === 'line');
   is('hint missing line', diagTotal(21400 - 2000, L, 2023) === 'missingLine');
   is('hint missing line 2025', diagTotal(23860 - 1120, L, 2025) === 'missingLine');
   is('hint base total', diagTotal(21400, L, 2024) === 'baseTotal');
@@ -1450,10 +1325,6 @@ function selfTest(){
   is('hint byNew', diagInfl(parseNum('4.61'), L, 2025) === 'byNew');
   is('hint infl generic', diagInfl(parseNum('3'), L, 2025) === 'infl');
   is('cyu 6 hint', Math.abs(inflCheck(parseNum('6'), 5).pct - 6) < 1e-9);
-
-  // What-if at 0% matches the original numbers
-  const w0 = whatIf(L, 'G', 0);
-  eq('what-if 0% CPI', w0.CPI25, L.CPI[2025]); eq('what-if 0% π', w0.PI25, L.PI[2025]);
 
   const ok = fails.length === 0;
   fails.forEach(f => console.error('[selftest] FAIL', f));
@@ -1472,7 +1343,6 @@ window.addEventListener('resize', () => {
 
 renderBasket();
 renderLegend();
-renderWhatIfGroup();
 renderCYU();
 generateParams();
 setModeStatus();
