@@ -1,455 +1,274 @@
-/* Marginal Product Lab — full integrated version (2-dec rounding + initial y-scale + continuous MP curves)
+// app.js — What Does One More Add?
+// Practice lab: one small table at a time, two tap-to-answer questions,
+// no score, unlimited tries. For "one more" items every answer and wrong
+// choice is computed from the table; "scale up" items carry their choices.
+//
+// The model (marginal products, choices, answers, feedback) is pure and is
+// also exposed as PF_MODEL so it can be checked outside the browser.
+// Strings may hold <sub> (MP<sub>L</sub>), so text is set as HTML; all of it
+// comes from this file and data.js.
 
-   Production function (stylized concavity):
-     F(A,K,L) = A * sqrt(K) * sqrt(L)
+(function (root) {
+  'use strict';
 
-   Backward-difference marginal products:
-     MPL(K,L) = F(K,L) - F(K,L-1)
-     MPK(K,L) = F(K,L) - F(K-1,L)
+  const LAB_LABEL = 'What Does One More Add?';
 
-   Features:
-   - Baseline curves fixed (grey dashed)
-   - Current curves solid
-   - Projection lines to BOTH axes from highlighted points
-   - Output curves smooth (dense sampling)
-   - MPL/MPK curves smooth by evaluating backward-difference at real x
-   - Y-axis ticks ONLY at highlighted point y-values, formatted to 2 decimals
-   - Sticky y-axes: expand but don’t shrink until Reset
-   - Initial y-scale set using K=max, A/L at initial (baseline) values
-*/
+  // ════════════════════════════════════════════════════════════════════
+  //  MODEL
+  // ════════════════════════════════════════════════════════════════════
+  // Round to two decimals, as the notes do (6.665 → 6.67).
+  const round2 = v => Math.round(v * 100 + 1e-9) / 100;
+  // 0.83, 7.5, 1,000 — no trailing zeros, thousands separators.
+  const num = v => round2(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
 
-/* WCAG 1.4.4 — scale Chart.js font sizes with the user's browser font preference */
-let _fs = 1;
-function updateFontScale() {
-  _fs = Math.max(0.75, Math.min(2.5,
-    parseFloat(getComputedStyle(document.documentElement).fontSize) / 16));
-  Chart.defaults.font.size = Math.round(12 * _fs);
-}
-
-const A_MIN = 1, A_MAX = 5;
-const K_MIN = 0, K_MAX = 10;
-const L_MIN = 0, L_MAX = 10;
-
-const BASE = { A: 2, K: 5, L: 5 };
-
-const els = {
-  A_r: document.getElementById("A_r"),
-  A_n: document.getElementById("A_n"),
-  K_r: document.getElementById("K_r"),
-  K_n: document.getElementById("K_n"),
-  L_r: document.getElementById("L_r"),
-  L_n: document.getElementById("L_n"),
-  resetBtn: document.getElementById("resetBtn"),
-  status: document.getElementById("status"),
-
-  tblY: document.getElementById("tblY"),
-  tblMPL: document.getElementById("tblMPL"),
-  tblMPK: document.getElementById("tblMPK"),
-
-  chartYL: document.getElementById("chartYL"),
-  chartYK: document.getElementById("chartYK"),
-  chartMPL: document.getElementById("chartMPL"),
-  chartMPK: document.getElementById("chartMPK"),
-
-  noteYL: document.getElementById("noteYL"),
-  noteYK: document.getElementById("noteYK"),
-  noteMPL: document.getElementById("noteMPL"),
-  noteMPK: document.getElementById("noteMPK"),
-};
-
-function F(A, K, L) {
-  if (K <= 0 || L <= 0) return 0;
-  return A * Math.sqrt(K) * Math.sqrt(L);
-}
-
-function fmt2(x) {
-  if (!isFinite(x)) return "—";
-  return x.toFixed(2);
-}
-
-function setStatus(msg) { els.status.textContent = msg; }
-
-function bindPair(r, n, onChange) {
-  function sync(v) {
-    const vv = Number(v);
-    r.value = vv;
-    n.value = vv;
-    onChange();
+  function ordinal(n) {
+    const s = n % 100;
+    if (s >= 11 && s <= 13) return n + 'th';
+    return n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
   }
-  r.addEventListener("input", () => sync(r.value));
-  n.addEventListener("input", () => sync(n.value));
-}
 
-function state() {
-  return {
-    A: Number(els.A_n.value),
-    K: Number(els.K_n.value),
-    L: Number(els.L_n.value),
-  };
-}
+  const mpLabel = it => it.input === 'L' ? 'MP<sub>L</sub>' : 'MP<sub>K</sub>';
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
-function linspace(min, max, step) {
-  const xs = [];
-  for (let x = min; x <= max + 1e-12; x += step) xs.push(x);
-  return xs;
-}
+  // Marginal products along the table: what each unit adds.
+  const marginals = it => it.y.slice(1).map((v, i) => round2(v - it.y[i]));
 
-/* Curves */
-function curveYvsL(A, K) {
-  const xs = linspace(0, 10, 0.02);
-  return xs.map(L => ({ x: L, y: F(A, K, L) }));
-}
-function curveYvsK(A, L) {
-  const xs = linspace(0, 10, 0.02);
-  return xs.map(K => ({ x: K, y: F(A, K, L) }));
-}
+  // Question 1 values for a "more" item.
+  function q1Values(it) {
+    const n = it.n, y = it.y;
+    return {
+      right:   round2(y[n] - y[n - 1]),
+      total:   round2(y[n]),
+      average: round2(y[n] / n),
+      next:    round2(y[n + 1] - y[n])
+    };
+  }
 
-// “Continuous-looking” backward difference evaluated for real x
-function curveMPL(A, K) {
-  const xs = linspace(0, 10, 0.02);
-  return xs.map(L => {
-    if (L < 1) return { x: L, y: null };
-    return { x: L, y: F(A, K, L) - F(A, K, L - 1) };
-  });
-}
-function curveMPK(A, L) {
-  const xs = linspace(0, 10, 0.02);
-  return xs.map(K => {
-    if (K < 1) return { x: K, y: null };
-    return { x: K, y: F(A, K, L) - F(A, K - 1, L) };
-  });
-}
+  // Number choices are shown in ascending order.
+  const ascending = list => list.slice().sort((a, b) => a.value - b.value);
 
-/* Projections */
-function projectionData(p) {
-  return [
-    { x: p.x, y: 0 },
-    { x: p.x, y: p.y },
-    { x: NaN, y: NaN },
-    { x: 0, y: p.y },
-    { x: p.x, y: p.y }
+  const PATTERN_CHOICES = [
+    { key: 'up',   text: 'rises: each one adds more than the one before' },
+    { key: 'down', text: 'falls: each one adds less than the one before' },
+    { key: 'same', text: 'stays the same' },
+    { key: 'neg',  text: 'turns negative: total output falls' }
   ];
-}
+  const TOTAL_CHOICES = [
+    { key: 't', text: 'True' },
+    { key: 'f', text: 'False' }
+  ];
 
-/* Range helpers */
-function finiteYs(dataset) {
-  const ys = [];
-  for (const p of dataset) {
-    if (p && isFinite(p.y)) ys.push(p.y);
-  }
-  return ys;
-}
-function unionMinMax(d1, d2) {
-  const ys = finiteYs(d1).concat(finiteYs(d2));
-  if (!ys.length) return { min: 0, max: 1 };
-  let mn = ys[0], mx = ys[0];
-  for (const v of ys) { if (v < mn) mn = v; if (v > mx) mx = v; }
-  return { min: mn, max: mx };
-}
-function paddedRange(mn, mx, padFrac = 0.12) {
-  const span = Math.max(mx - mn, 1e-6);
-  const pad = padFrac * span;
-  return { min: Math.max(0, mn - pad), max: mx + pad };
-}
-
-/* Plugin: y ticks only at highlighted point y-values (formatted to hundredths) */
-const pointTicksPlugin = {
-  id: "pointTicks",
-  afterBuildTicks(chart, args, opts) {
-    if (!opts || !opts.enabled) return;
-    const y = chart.scales.y;
-    if (!y) return;
-
-    const vals = (opts.values || []).filter(v => isFinite(v));
-    if (!vals.length) return;
-
-    const uniq = Array.from(new Set(vals.map(v => Number(v.toFixed(6))))).sort((a,b)=>a-b);
-    y.ticks = uniq.map(v => ({ value: v }));
-  }
-};
-Chart.register(pointTicksPlugin);
-
-/* Sticky axis ranges per chart (expand, don’t shrink) */
-const sticky = { YL: null, YK: null, MPL: null, MPK: null };
-
-function stickyUpdate(key, desiredMin, desiredMax) {
-  if (!sticky[key]) sticky[key] = { min: desiredMin, max: desiredMax };
-  sticky[key].min = Math.min(sticky[key].min, desiredMin);
-  sticky[key].max = Math.max(sticky[key].max, desiredMax);
-  return sticky[key];
-}
-
-function stickySetInitial(initialRanges) {
-  sticky.YL = { ...initialRanges.YL };
-  sticky.YK = { ...initialRanges.YK };
-  sticky.MPL = { ...initialRanges.MPL };
-  sticky.MPK = { ...initialRanges.MPK };
-}
-
-/* Initial y-axis scales:
-   "what it would be if K=max but A and L are at initial values"
-   - For Y vs L: use A=BASE.A, K=10 (max), vary L
-   - For Y vs K: use A=BASE.A, L=BASE.L (initial), vary K (includes K max)
-   - For MPL:    use A=BASE.A, K=10 (max), vary L
-   - For MPK:    use A=BASE.A, L=BASE.L (initial), vary K
-*/
-function computeInitialRanges() {
-  const A0 = BASE.A;
-  const L0 = BASE.L;
-
-  const refYL  = curveYvsL(A0, 10);
-  const refYK  = curveYvsK(A0, 10);
-  const refMPL = curveMPL(A0, 10);
-  const refMPK = curveMPK(A0, 10);
-
-  // Also include baseline curves so baseline is definitely in frame initially
-  const baseYL  = curveYvsL(BASE.A, BASE.K);
-  const baseYK  = curveYvsK(BASE.A, BASE.L);
-  const baseMPL = curveMPL(BASE.A, BASE.K);
-  const baseMPK = curveMPK(BASE.A, BASE.L);
-
-  const rYL  = paddedRange(...Object.values(unionMinMax(refYL,  baseYL)),  0.12);
-  const rYK  = paddedRange(...Object.values(unionMinMax(refYK,  baseYK)),  0.12);
-  const rMPL = paddedRange(...Object.values(unionMinMax(refMPL, baseMPL)), 0.18);
-  const rMPK = paddedRange(...Object.values(unionMinMax(refMPK, baseMPK)), 0.18);
-
-  return { YL: rYL, YK: rYK, MPL: rMPL, MPK: rMPK };
-}
-
-/* Charts */
-let chYL = null, chYK = null, chMPL = null, chMPK = null;
-
-function makeChart(canvas, xLabel, yLabel) {
-  return new Chart(canvas, {
-    type: "line",
-    data: {
-      datasets: [
-        { data: [], borderWidth: 2, pointRadius: 0 },          // baseline
-        { data: [], borderWidth: 3, pointRadius: 0 },          // current
-        { data: [], borderWidth: 3, pointRadius: 0 },          // segment (output)
-        { data: [], showLine: false, pointRadius: 5 },         // points
-        { data: [], borderWidth: 2, pointRadius: 0 },          // projections A
-        { data: [], borderWidth: 2, pointRadius: 0 },          // projections B
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      parsing: false,
-      plugins: {
-        legend: { display: false },
-        pointTicks: { enabled: true, values: [] }
+  // ── "One more" questions ────────────────────────────────────────────
+  const MORE = [
+    { heading: it => `What is the marginal product of the ${ordinal(it.n)} ${it.unitWord}?`,
+      choices: it => {
+        const v = q1Values(it);
+        return ascending(['right', 'total', 'average', 'next']
+          .map(k => ({ key: k, value: v[k], text: num(v[k]) })));
       },
-      scales: {
-        x: {
-          type: "linear",
-          min: 0,
-          max: 10,
-          ticks: { stepSize: 1 },
-          grid: { display: false },
-          title: { display: true, text: xLabel }
-        },
-        y: {
-          grid: { display: true },
-          title: { display: true, text: yLabel },
-          ticks: {
-            callback: (value) => Number(value).toFixed(2)
-          }
-        }
-      }
+      answer: () => 'right',
+      right: it => {
+        const n = it.n;
+        return `${mpLabel(it)} = ΔY ÷ Δ${it.input} = ${num(it.y[n])} − ${num(it.y[n - 1])} = ` +
+          `${num(q1Values(it).right)}: the extra output from the ${ordinal(n)} ${it.unitWord}, holding ${it.fixed}.`;
+      },
+      wrong: (it, key) => {
+        const n = it.n;
+        if (key === 'total') return `That is total output with ${n} ${it.unitsWord}. The marginal product is the extra output from adding the ${ordinal(n)} one: Y(${n}) − Y(${n - 1}).`;
+        if (key === 'average') return `That is output per ${it.unitWord} (Y ÷ ${n}). The marginal product is the change in output when the ${ordinal(n)} one is added.`;
+        return `That is what the ${ordinal(n + 1)} ${it.unitWord} adds. Which two rows of the table show the ${ordinal(n)} one being added?`;
+      } },
+
+    { heading: it => it.q2 === 'pattern'
+        ? `Holding ${it.fixed}, as more ${it.unitsWord} are added, the marginal product…`
+        : `True or false: because each ${it.unitWord} adds less than the one before, adding the last ${it.unitWord} in the table lowers total output.`,
+      choices: it => it.q2 === 'pattern' ? PATTERN_CHOICES : TOTAL_CHOICES,
+      answer: it => it.q2 === 'pattern' ? 'down' : 'f',
+      right: it => {
+        if (it.q2 === 'pattern') return `This is diminishing marginal product: holding ${it.fixed}, each extra ${it.unitWord} adds less output than the one before.`;
+        const L = it.y.length - 1;
+        return `Total output still rises, from ${num(it.y[L - 1])} to ${num(it.y[L])}. It just rises by less each time. Adding less is not the same as subtracting.`;
+      },
+      wrong: (it, key) => {
+        if (it.q2 === 'total') return 'Compare the last two numbers in the output column. Did output go down, or did it go up by a smaller amount?';
+        if (key === 'neg') return 'Check the output column: does total output ever go down? What happens to how much each one adds?';
+        return `Work out what each ${it.unitWord} adds, row by row. Is the extra output growing, shrinking or steady?`;
+      } }
+  ];
+
+  // ── "Scale up" questions: choices and feedback come from data.js ────
+  const scaleQ = (it, qi) => qi === 0 ? it.q1 : it.q2;
+  const SCALE = [0, 1].map(qi => ({
+    heading: it => scaleQ(it, qi).prompt,
+    choices: it => {
+      const list = scaleQ(it, qi).choices.map((c, i) => ({
+        key: String(i), value: c.value,
+        text: c.value !== undefined ? num(c.value) : c.text }));
+      return qi === 0 ? ascending(list) : list;
+    },
+    answer: it => String(scaleQ(it, qi).choices.findIndex(c => c.correct)),
+    right: it => scaleQ(it, qi).choices.find(c => c.correct).fb,
+    wrong: (it, key) => scaleQ(it, qi).choices[+key].fb
+  }));
+
+  const questionsFor = it => it.kind === 'more' ? MORE : SCALE;
+
+  // Feedback for tapping `key` on question `qi` → { correct, text }
+  function feedback(it, qi, key) {
+    const q = questionsFor(it)[qi];
+    const correct = key === q.answer(it);
+    return { correct, text: correct ? q.right(it) : q.wrong(it, key) };
+  }
+
+  // The item's table → { caption, xLabel, yLabel, x, y } or null.
+  function table(it) {
+    if (it.kind === 'more') {
+      return {
+        caption: `Output as ${it.unitsWord} are added, holding ${it.fixed}`,
+        xLabel: `${cap(it.unitsWord)} (${it.input})`, yLabel: 'Output (Y)',
+        x: it.x, y: it.y };
     }
+    return it.table || null;
+  }
+
+  root.PF_MODEL = { LAB_LABEL, round2, num, ordinal, marginals, q1Values,
+                    questionsFor, feedback, table };
+
+  if (typeof document === 'undefined') return;   // model-only (Node checks)
+
+  // ════════════════════════════════════════════════════════════════════
+  //  APP
+  // ════════════════════════════════════════════════════════════════════
+  const $ = id => document.getElementById(id);
+  const els = {
+    newBtn: $('newBtn'), whyBtn: $('whyBtn'), whyBox: $('whyBox'),
+    itemCard: $('itemCard'), itemDesc: $('itemDesc'), tableWrap: $('tableWrap'),
+    qHeading: $('qHeading'), qNum: $('qNum'), qText: $('qText'),
+    choices: $('choices'), feedback: $('feedback'),
+    results: $('results'), takeaway: $('takeaway'),
+    nextBtn: $('nextBtn')
+  };
+
+  const DATA = root.PF_DATA;
+  if (!DATA || !Array.isArray(DATA.items) || !DATA.items.length) {
+    els.itemDesc.textContent = 'ERROR: data.js did not load.';
+    return;
+  }
+  const ALL = DATA.items;
+
+  // ── State ──────────────────────────────────────────────────────────
+  let current = null;   // item
+  let qi = 0;           // current question index (0–1)
+  let answered = false; // current question answered correctly
+
+  // ── Why? box ───────────────────────────────────────────────────────
+  els.whyBtn.addEventListener('click', () => {
+    const open = els.whyBox.classList.contains('hidden');
+    els.whyBox.classList.toggle('hidden', !open);
+    els.whyBtn.setAttribute('aria-expanded', String(open));
   });
-}
 
-function styleChart(ch) {
-  ch.data.datasets[0].borderColor = "rgba(0,0,0,0.25)";
-  ch.data.datasets[0].borderDash = [6, 6];
-  ch.data.datasets[2].borderDash = [2, 4];
-  ch.data.datasets[4].borderColor = "rgba(0,0,0,0.25)";
-  ch.data.datasets[4].borderDash = [4, 4];
-  ch.data.datasets[5].borderColor = "rgba(0,0,0,0.25)";
-  ch.data.datasets[5].borderDash = [4, 4];
-}
-
-function ensureCharts() {
-  if (chYL) return;
-  chYL  = makeChart(els.chartYL,  "Labor (L)",   "Output (Y)");
-  chYK  = makeChart(els.chartYK,  "Capital (K)", "Output (Y)");
-  chMPL = makeChart(els.chartMPL, "Labor (L)",   "MPL");
-  chMPK = makeChart(els.chartMPK, "Capital (K)", "MPK");
-  [chYL, chYK, chMPL, chMPK].forEach(styleChart);
-}
-
-/* WCAG 4.1.3 / 1.1.1 — update aria-live canvas descriptions */
-function updateCanvasDescs() {
-  const s = state();
-  const A = s.A, K = s.K, L = s.L;
-  const y   = F(A, K, L);
-  const mpl = (L > 0) ? F(A, K, L) - F(A, K, L - 1) : null;
-  const mpk = (K > 0) ? F(A, K, L) - F(A, K - 1, L) : null;
-
-  document.getElementById('descYL').textContent =
-    `Output vs Labor chart with K fixed at ${K}. ` +
-    `Current point: Labor = ${L}, Output = ${fmt2(y)}.` +
-    (mpl !== null ? ` MPL = ${fmt2(mpl)}.` : ' L must be ≥ 1 to show MPL.');
-
-  document.getElementById('descYK').textContent =
-    `Output vs Capital chart with L fixed at ${L}. ` +
-    `Current point: Capital = ${K}, Output = ${fmt2(y)}.` +
-    (mpk !== null ? ` MPK = ${fmt2(mpk)}.` : ' K must be ≥ 1 to show MPK.');
-
-  document.getElementById('descMPL').textContent =
-    mpl !== null
-      ? `Marginal Product of Labor chart. At L = ${L} with K = ${K} and A = ${A}: MPL = ${fmt2(mpl)}.`
-      : `Marginal Product of Labor chart. Increase L to at least 1 to define MPL.`;
-
-  document.getElementById('descMPK').textContent =
-    mpk !== null
-      ? `Marginal Product of Capital chart. At K = ${K} with L = ${L} and A = ${A}: MPK = ${fmt2(mpk)}.`
-      : `Marginal Product of Capital chart. Increase K to at least 1 to define MPK.`;
-}
-
-function update() {
-  updateFontScale();
-  ensureCharts();
-  const s = state();
-  const A = s.A, K = s.K, L = s.L;
-
-  // Values for metrics
-  const y = F(A, K, L);
-  const mpl = (L > 0) ? (F(A, K, L) - F(A, K, L - 1)) : NaN;
-  const mpk = (K > 0) ? (F(A, K, L) - F(A, K - 1, L)) : NaN;
-
-  els.tblY.textContent   = fmt2(y);
-  els.tblMPL.textContent = isFinite(mpl) ? fmt2(mpl) : "—";
-  els.tblMPK.textContent = isFinite(mpk) ? fmt2(mpk) : "—";
-
-  // Baseline + current curves
-  const baseYL  = curveYvsL(BASE.A, BASE.K);
-  const curYL   = curveYvsL(A, K);
-
-  const baseYK  = curveYvsK(BASE.A, BASE.L);
-  const curYK   = curveYvsK(A, L);
-
-  const baseMPL = curveMPL(BASE.A, BASE.K);
-  const curMPL  = curveMPL(A, K);
-
-  const baseMPK = curveMPK(BASE.A, BASE.L);
-  const curMPK  = curveMPK(A, L);
-
-  // Highlight points (integer current and previous step)
-  const pYL_now = { x: L, y: F(A, K, L) };
-  const pYL_prev = (L > 0) ? { x: L - 1, y: F(A, K, L - 1) } : null;
-
-  const pYK_now = { x: K, y: F(A, K, L) };
-  const pYK_prev = (K > 0) ? { x: K - 1, y: F(A, K - 1, L) } : null;
-
-  const pMPL = (L > 0) ? { x: L, y: mpl } : null;
-  const pMPK = (K > 0) ? { x: K, y: mpk } : null;
-
-  function setCurves(ch, base, cur, key, tickVals) {
-    ch.data.datasets[0].data = base;
-    ch.data.datasets[1].data = cur;
-
-    // axis range includes full baseline + current, sticky
-    const mm = unionMinMax(base, cur);
-    const rr = paddedRange(mm.min, mm.max, 0.12);
-    const stick = stickyUpdate(key, rr.min, rr.max);
-    ch.options.scales.y.min = stick.min;
-    ch.options.scales.y.max = stick.max;
-
-    // tick values (points only)
-    ch.options.plugins.pointTicks.values = tickVals.filter(v => isFinite(v));
+  // ── Items: at random, never the one just shown ─────────────────────
+  function pickItem() {
+    const options = ALL.filter(it => !current || it.id !== current.id);
+    return options[Math.floor(Math.random() * options.length)];
   }
 
-  // Output vs L
-  setCurves(chYL, baseYL, curYL, "YL",
-    [pYL_now.y].concat(pYL_prev ? [pYL_prev.y] : [])
-  );
-  chYL.data.datasets[2].data = pYL_prev ? [pYL_prev, pYL_now] : [];
-  chYL.data.datasets[3].data = pYL_prev ? [pYL_prev, pYL_now] : [pYL_now];
-  chYL.data.datasets[4].data = pYL_prev ? projectionData(pYL_prev) : [];
-  chYL.data.datasets[5].data = projectionData(pYL_now);
-  chYL.update();
-
-  // Output vs K
-  setCurves(chYK, baseYK, curYK, "YK",
-    [pYK_now.y].concat(pYK_prev ? [pYK_prev.y] : [])
-  );
-  chYK.data.datasets[2].data = pYK_prev ? [pYK_prev, pYK_now] : [];
-  chYK.data.datasets[3].data = pYK_prev ? [pYK_prev, pYK_now] : [pYK_now];
-  chYK.data.datasets[4].data = pYK_prev ? projectionData(pYK_prev) : [];
-  chYK.data.datasets[5].data = projectionData(pYK_now);
-  chYK.update();
-
-  // MPL
-  setCurves(chMPL, baseMPL, curMPL, "MPL",
-    pMPL ? [pMPL.y] : []
-  );
-  chMPL.data.datasets[2].data = [];
-  chMPL.data.datasets[3].data = pMPL ? [pMPL] : [];
-  chMPL.data.datasets[4].data = [];
-  chMPL.data.datasets[5].data = pMPL ? projectionData(pMPL) : [];
-  chMPL.update();
-
-  // MPK
-  setCurves(chMPK, baseMPK, curMPK, "MPK",
-    pMPK ? [pMPK.y] : []
-  );
-  chMPK.data.datasets[2].data = [];
-  chMPK.data.datasets[3].data = pMPK ? [pMPK] : [];
-  chMPK.data.datasets[4].data = [];
-  chMPK.data.datasets[5].data = pMPK ? projectionData(pMPK) : [];
-  chMPK.update();
-
-  // Notes (rounded to hundredths)
-  els.noteYL.textContent = pYL_prev
-    ? `At K=${K}: Y(L=${L})=${fmt2(pYL_now.y)} and Y(L=${L-1})=${fmt2(pYL_prev.y)} → MPL=${fmt2(mpl)}.`
-    : `MPL is defined starting at L=1 (needs L−1).`;
-
-  els.noteYK.textContent = pYK_prev
-    ? `At L=${L}: Y(K=${K})=${fmt2(pYK_now.y)} and Y(K=${K-1})=${fmt2(pYK_prev.y)} → MPK=${fmt2(mpk)}.`
-    : `MPK is defined starting at K=1 (needs K−1).`;
-
-  els.noteMPL.textContent = pMPL
-    ? ` `
-    : `Increase L to at least 1 to define MPL.`;
-
-  els.noteMPK.textContent = pMPK
-    ? ` `
-    : `Increase K to at least 1 to define MPK.`;
-
-  setStatus("Axes start with a wide initial scale (K at max, A/L at initial), then expand if needed. They don’t shrink until Reset.");
-  updateCanvasDescs();
-}
-
-function resetToBaseline() {
-  // set sliders
-  els.A_r.value = els.A_n.value = BASE.A;
-  els.K_r.value = els.K_n.value = BASE.K;
-  els.L_r.value = els.L_n.value = BASE.L;
-
-  // initialize sticky ranges per your requested initial scale
-  const initRanges = computeInitialRanges();
-  stickySetInitial(initRanges);
-
-  update();
-
-  if (window.MathJax && window.MathJax.typesetPromise) {
-    window.MathJax.typesetPromise();
+  function renderTable(t) {
+    if (!t) { els.tableWrap.innerHTML = ''; els.tableWrap.classList.add('hidden'); return; }
+    const rows = t.x.map((x, i) =>
+      `<tr><th scope="row">${num(x)}</th><td>${num(t.y[i])}</td></tr>`).join('');
+    els.tableWrap.innerHTML =
+      `<table class="data-table"><caption>${t.caption}</caption>` +
+      `<thead><tr><th scope="col">${t.xLabel}</th><th scope="col">${t.yLabel}</th></tr></thead>` +
+      `<tbody>${rows}</tbody></table>`;
+    els.tableWrap.classList.remove('hidden');
   }
-}
 
-bindPair(els.A_r, els.A_n, update);
-bindPair(els.K_r, els.K_n, update);
-bindPair(els.L_r, els.L_n, update);
-els.resetBtn.addEventListener("click", resetToBaseline);
+  function newItem(it) {
+    current = it || pickItem();
+    qi = 0;
+    els.itemDesc.innerHTML = current.desc;
+    renderTable(table(current));
+    els.results.classList.add('hidden');
+    renderQuestion();
+  }
 
-// init
-resetToBaseline();
+  // Focus goes to the question, but the new table must be on screen too.
+  function showNewItem() {
+    newItem();
+    els.qHeading.focus({ preventScroll: true });
+    els.itemCard.scrollIntoView({ block: 'start' });
+  }
 
-let _resizeTimer;
-window.addEventListener('resize', () => {
-  clearTimeout(_resizeTimer);
-  _resizeTimer = setTimeout(() => { updateFontScale(); }, 80);
-});
+  // ── Questions ──────────────────────────────────────────────────────
+  function renderQuestion() {
+    const q = questionsFor(current)[qi];
+    answered = false;
+    els.qNum.textContent = `Question ${qi + 1} of 2`;
+    els.qText.innerHTML = q.heading(current);
+    els.choices.innerHTML = q.choices(current).map(c => `
+      <button type="button" class="choice" data-k="${c.key}">
+        <span class="choiceText">${c.text}</span>
+        <span class="choice-indicator" aria-hidden="true"></span>
+        <span class="sr-only choice-sr"></span>
+      </button>`).join('');
+    els.feedback.innerHTML = '';
+    els.nextBtn.classList.add('hidden');
+  }
+
+  function choiceBtn(k) { return els.choices.querySelector(`.choice[data-k="${k}"]`); }
+
+  // ✓/✗ symbol + screen-reader text: never color alone.
+  function markChoice(k, kind) {
+    const b = choiceBtn(k);
+    b.classList.add(kind);
+    const ind = b.querySelector('.choice-indicator');
+    ind.textContent = kind === 'correct' ? '✓' : '✗';
+    ind.classList.add(kind);
+    b.querySelector('.choice-sr').textContent =
+      kind === 'correct' ? ' (correct answer)' : ' (your answer, not correct)';
+    b.setAttribute('aria-disabled', 'true');
+  }
+
+  function handleChoice(k) {
+    if (!current || answered) return;
+    const b = choiceBtn(k);
+    if (!b || b.getAttribute('aria-disabled') === 'true') return;
+    const fb = feedback(current, qi, k);
+
+    if (!fb.correct) {
+      markChoice(k, 'incorrect');
+      els.feedback.innerHTML = `<span class="tagBad">Not quite ✗</span> ${fb.text}`;
+      return;
+    }
+
+    answered = true;
+    markChoice(k, 'correct');
+    els.choices.querySelectorAll('.choice').forEach(x => x.setAttribute('aria-disabled', 'true'));
+    els.feedback.innerHTML = `<span class="tagOK">Correct ✓</span> ${fb.text}` +
+      (qi === 1 ? '<span class="sr-only"> The takeaway is below.</span>' : '');
+    if (qi === 1) {
+      els.takeaway.innerHTML = current.takeaway;
+      els.results.classList.remove('hidden');
+    }
+
+    els.nextBtn.textContent = qi === 0 ? 'Next question' : 'New table';
+    els.nextBtn.classList.remove('hidden');
+    els.nextBtn.focus();
+  }
+
+  els.choices.addEventListener('click', e => {
+    const b = e.target.closest('.choice');
+    if (b) handleChoice(b.dataset.k);
+  });
+  els.nextBtn.addEventListener('click', () => {
+    if (qi === 0) { qi = 1; renderQuestion(); els.qHeading.focus(); }
+    else showNewItem();
+  });
+  els.newBtn.addEventListener('click', showNewItem);
+
+  // ── Start: ?item=<id> opens a given item (for instructors) ─────────
+  const want = new URLSearchParams(location.search).get('item');
+  newItem(ALL.find(it => it.id === want));
+})(typeof window !== 'undefined' ? window : globalThis);

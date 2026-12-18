@@ -1,461 +1,737 @@
-// Fixed baseline curves + current curves (DRS), continuous sliders, normal ticks.
-// Baseline is ALWAYS BASELINE = {A=5,P=5,W=10,R=10}
-// Y-axes fixed to 0..20 (both charts).
+// app.js — Hire One More?
+// Practice lab: one firm at a time, two tap-to-answer questions, no score,
+// unlimited tries. Every answer is computed here from the item's numbers.
+//
+// The rule: hire one more worker if P × MP_L > W, one fewer if P × MP_L < W,
+// stop where P × MP_L = W (the same as MP_L = W/P). Capital: the same with R.
+// When no worker breaks even exactly, keep hiring as long as the next
+// worker's P × MP_L is at least W.
+//
+// The model (answers, choices, feedback) is pure and is also exposed as
+// HM_MODEL so it can be checked outside the browser.
 
-// Scale Chart.js text with the user's browser font-size preference (WCAG 1.4.4).
-// Chart.js renders to canvas, so it can't use rem — we derive a scale factor instead.
-{
-  const _rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize);
-  const _fs = Math.max(0.75, Math.min(2.5, _rootPx / 16));
-  Chart.defaults.font.size = Math.round(12 * _fs);
-}
+(function (root) {
+  'use strict';
 
-const alpha = 0.35;
-const beta  = 0.55; // alpha+beta < 1
+  const LAB_LABEL = 'Hire One More?';
 
-const XMAX = 10;
-const EPS = 0.05;
+  // ════════════════════════════════════════════════════════════════════
+  //  MODEL
+  // ════════════════════════════════════════════════════════════════════
+  const TOL = 1e-9;
+  const cmp = (a, b) => (a > b + TOL ? 1 : a < b - TOL ? -1 : 0);
 
-const BASELINE = { A: 5.0, P: 5.0, W: 10.0, R: 10.0 };
+  // ── Number formats ─────────────────────────────────────────────────
+  const round2 = n => Math.round(n * 100) / 100;
+  const isWhole = n => Math.abs(n - Math.round(n)) < TOL;
+  const exact2 = n => Math.abs(n - round2(n)) < TOL;
+  // Goods: whole numbers as is, others to at most two decimals (4.5, 1.67).
+  const num = n => (isWhole(n) ? String(Math.round(n)) : String(round2(n)));
+  // Dollars: $8, $0.50, $4.50.
+  const money = n => (n < 0 ? '−' : '') + '$' +
+    (isWhole(n) ? String(Math.round(Math.abs(n))) : Math.abs(n).toFixed(2));
+  // "= 8" when exact, "≈ 1.67" when rounded.
+  const eqs = n => (exact2(n) ? '= ' : '≈ ') + num(n);
+  const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th'
+    : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'));
 
-const COL_BLUE = "#1f77b4";          // current MPL/MPK
-const COL_ORANGE = "#E69F00";        // current W/P and R/P (Okabe–Ito)
-const COL_GREY = "rgba(0,0,0,0.28)"; // baseline curves/lines
-
-function fmt2(x){
-  if (!isFinite(x)) return "—";
-  return x.toFixed(2);
-}
-
-function bindPair(r, n, onChange){
-  function sync(v){
-    const vv = Number(v);
-    r.value = vv;
-    n.value = vv;
-    onChange();
+  // ── Payments ───────────────────────────────────────────────────────
+  const isK = it => it.factor === 'K';
+  // Nominal payment in dollars: W, R, or P × (W/P).
+  const nominalPay = it => (it.W != null ? it.W : it.R != null ? it.R : it.P * it.w);
+  // Real payment in goods: W/P (or R/P).
+  const realPay = it => (it.w != null ? it.w : nominalPay(it) / it.P);
+  // The same item after the Question 2 change.
+  const changed = (it, change) => Object.assign({}, it, change);
+  function q2Item(it) {
+    if (it.kind === 'table') return changed(it, it.W2 != null ? { W: it.W2 } : { w: it.w2 });
+    if (it.kind === 'graph' && it.q2.type === 'count') return changed(it, it.q2.change);
+    return it;
   }
-  r.addEventListener("input", () => sync(r.value));
-  n.addEventListener("input", () => sync(n.value));
-}
 
-function F(A, K, L){
-  if (K <= 0 || L <= 0) return 0;
-  return A * Math.pow(K, alpha) * Math.pow(L, beta);
-}
-function MPL(A, K, L){
-  if (K <= 0 || L <= 0) return NaN;
-  return beta * A * Math.pow(K, alpha) * Math.pow(L, beta - 1);
-}
-function MPK(A, K, L){
-  if (K <= 0 || L <= 0) return NaN;
-  return alpha * A * Math.pow(K, alpha - 1) * Math.pow(L, beta);
-}
-function profit(A, P, W, R, K, L){
-  return P * F(A, K, L) - W * L - R * K;
-}
+  // Words that change between labor and capital.
+  function terms(it) {
+    return isK(it) ? {
+      MP: 'MP<sub>K</sub>', pay: 'R', real: 'R/P', realName: 'real rental rate',
+      payName: 'rental rate', more: 'Rent one more unit of capital',
+      fewer: 'Rent one fewer unit', keep: 'Keep the same amount'
+    } : {
+      MP: 'MP<sub>L</sub>', pay: 'W', real: 'W/P', realName: 'real wage',
+      payName: 'wage', more: 'Hire one more worker',
+      fewer: 'Hire one fewer worker', keep: 'Keep the same number'
+    };
+  }
 
-// closed-form optimum (safe); fallback numeric
-function solveClosedForm(A, W, R, P){
-  const w = W / P;
-  const r = R / P;
-  if (!(w > 0 && r > 0 && A > 0)) return null;
+  // ── Answers ────────────────────────────────────────────────────────
+  const DIR = { 1: 'more', '-1': 'fewer', 0: 'keep' };
+  // One decision: compare MP with the real payment (same as P × MP with W).
+  const stepAnswer = it => DIR[cmp(it.mp, realPay(it))];
+  // How many: the last worker whose MP is at least the real payment.
+  function howMany(it) {
+    const real = realPay(it);
+    let n = 0;
+    it.mp.forEach((m, i) => { if (cmp(m, real) >= 0) n = i + 1; });
+    return n;
+  }
+  // Profit a worker adds: P × MP − W.
+  const profitOf = (it, k) => it.P * it.mp[k - 1] - nominalPay(it);
 
-  const m = (alpha / beta) * (w / r); // K/L
-  if (!(m > 0 && isFinite(m))) return null;
+  function answer(it, qi) {
+    if (it.kind === 'step') return stepAnswer(it);
+    if (qi === 0) return String(howMany(it));
+    if (it.kind === 'graph' && it.q2.type === 'profit') return String(profitOf(it, it.q2.worker));
+    return String(howMany(q2Item(it)));
+  }
 
-  const expo = alpha + beta - 1; // negative
-  const denom = beta * A * Math.pow(m, alpha);
-  if (!(denom > 0 && isFinite(denom))) return null;
+  // Question 1 numbers for tables and graphs: the answer, 1, the answer − 1,
+  // and the last row, in ascending order.
+  function countChoices(it) {
+    const n = howMany(it);
+    return [n, 1, n - 1, it.mp.length].sort((a, b) => a - b);
+  }
 
-  const rhs = w / denom;
-  if (!(rhs > 0 && isFinite(rhs))) return null;
+  // ── Feedback text (may contain <sub>) ──────────────────────────────
+  const unitWord = it => (isK(it) ? 'unit' : 'worker');
 
-  const Lstar = Math.pow(rhs, 1 / expo);
-  const Kstar = m * Lstar;
-
-  if (!isFinite(Lstar) || !isFinite(Kstar) || Lstar <= 0 || Kstar <= 0) return null;
-  return { w, r, Lstar, Kstar };
-}
-
-function solveNumeric(A, P, W, R){
-  let best = { K: 0, L: 0, pi: -Infinity };
-
-  const step1 = 0.2;
-  for (let K = 0; K <= XMAX + 1e-9; K += step1){
-    for (let L = 0; L <= XMAX + 1e-9; L += step1){
-      const pi = profit(A, P, W, R, K, L);
-      if (pi > best.pi) best = { K, L, pi };
+  // What one item brings in and costs, in the item's own form.
+  function stepIntro(it) {
+    const T = terms(it), u = unitWord(it);
+    if (it.form === 'dollars') {
+      return `This ${u} brings in P × ${T.MP} = ${money(it.P)} × ${num(it.mp)} = ` +
+        `${money(it.P * it.mp)} and costs ${T.pay} = ${money(nominalPay(it))}.`;
     }
+    return `This ${u} produces ${T.MP} = ${num(it.mp)} ${it.good} and costs ` +
+      `${T.real} ${eqs(realPay(it))} ${it.good}.`;
   }
-
-  let best2 = best;
-  const step2 = 0.05;
-  for (let K = Math.max(0, best.K-0.5); K <= Math.min(XMAX, best.K+0.5)+1e-9; K += step2){
-    for (let L = Math.max(0, best.L-0.5); L <= Math.min(XMAX, best.L+0.5)+1e-9; L += step2){
-      const pi = profit(A, P, W, R, K, L);
-      if (pi > best2.pi) best2 = { K, L, pi };
+  function stepEnding(it, key) {
+    const verb = isK(it) ? 'Renting' : 'Hiring';
+    return {
+      more: `${verb} one more adds to profit.`,
+      fewer: `${verb} one fewer raises profit.`,
+      keep: `This ${unitWord(it)} breaks even: profit is as large as it can be.`
+    }[key];
+  }
+  function stepWrong1(it, key) {
+    if (it.trap && it.trap[key]) return it.trap[key];
+    const T = terms(it), k = isK(it), u = unitWord(it);
+    const benefit = it.form === 'dollars' ? `P × ${T.MP}` : T.MP;
+    const cost = it.form === 'dollars' ? T.pay : T.real;
+    const they = k ? 'it' : 'they', cost3 = k ? 'costs' : 'cost';
+    if (key === 'more') {
+      return `Compare what the ${u} brings in, ${benefit}, with what the ${u} costs, ${cost}. ` +
+        `Does this ${u} bring in more than ${they} ${cost3}?`;
     }
+    if (key === 'fewer') {
+      return `Compare ${benefit} with ${cost}. Is this ${u} losing the firm money?`;
+    }
+    return `Keep the same ${k ? 'amount' : 'number'} only when ${benefit} = ${cost} exactly. Are they equal here?`;
   }
-  return best2;
-}
 
-function solveOptimal(A, W, R, P){
-  const cf = solveClosedForm(A, W, R, P);
-  if (cf) return { ...cf, method:"closed" };
+  // Tables and graphs: the right answer explained, for item `it` (which may
+  // be the Question 2 version of the item).
+  function countRight(it) {
+    const T = terms(it), n = howMany(it), m = it.mp[n - 1];
+    const dollars = it.form === 'dollars';
+    const payStr = dollars ? `${T.pay} = ${money(nominalPay(it))}` : `${T.real} ${eqs(realPay(it))}`;
+    const hasNext = n < it.mp.length;
+    const nextVal = hasNext ? (dollars ? money(it.P * it.mp[n]) : num(it.mp[n])) : '';
+    if (isK(it)) {
+      const at = dollars
+        ? `P × ${T.MP} = ${money(it.P)} × ${num(m)} = ${money(it.P * m)}, equal to ${payStr}`
+        : `${T.MP} (${num(m)}) equals ${payStr}`;
+      return `The ${ord(n)} unit's ${at}: it adds exactly what it costs, so the firm rents it and stops.` +
+        (hasNext ? ` The ${ord(n + 1)} unit would add only ${nextVal}, less than ${payStr}.` : '');
+    }
+    const at = dollars
+      ? `P × ${T.MP} = ${money(it.P)} × ${num(m)} = ${money(it.P * m)} = ${T.pay}`
+      : `${T.MP} = ${T.real} ${eqs(realPay(it))}`;
+    return `Worker ${n} brings in exactly what they cost (${at}), so the firm hires them and stops.` +
+      (hasNext ? ` Worker ${n + 1} would bring in only ${nextVal}, less than ${payStr}.` : '');
+  }
 
-  const w = W / P;
-  const r = R / P;
-  const num = solveNumeric(A, P, W, R);
-  return { w, r, Lstar: num.L, Kstar: num.K, method:"numeric" };
-}
+  // The rule "keep going while the next one covers its cost", for item `it`.
+  function keepRule(it, isNew) {
+    const T = terms(it), dollars = it.form === 'dollars';
+    const lhs = dollars ? `P × ${T.MP}` : T.MP;
+    const rhs = !isNew ? (dollars ? T.pay : T.real)
+      : dollars ? `the new ${T.payName}, ${T.pay} = ${money(nominalPay(it))}`
+        : `the new ${T.realName}, ${T.real} ${eqs(realPay(it))}`;
+    return `Keep ${isK(it) ? 'renting' : 'hiring'} as long as ${lhs} is at least ${rhs}.`;
+  }
 
-function clamp(x, lo, hi){ return Math.max(lo, Math.min(hi, x)); }
+  // Wrong taps on a count question, by the kind of mistake.
+  function countWrong(it, kind, isNew) {
+    const n = howMany(it), k = isK(it);
+    if (kind === 'old') {
+      return k
+        ? 'The rental rate changed, so the break-even unit changed. Compare each unit with the new rental rate.'
+        : 'The wage changed, so the break-even worker changed. Compare each worker with the new wage.';
+    }
+    if (kind === 'before') {
+      return (k
+        ? `Look at the ${ord(n)} unit: it adds exactly what it costs. It breaks even, so the firm rents it. `
+        : `Look at worker ${n}: they bring in exactly what they cost. They break even, so the firm hires them. `) +
+        keepRule(it, isNew);
+    }
+    if (kind === 'first') {
+      return k
+        ? 'The 1st unit adds the most profit, but the next ones still bring in more than they cost. Keep renting as long as the next unit brings in at least what it costs.'
+        : 'The 1st worker adds the most profit, but the next ones still bring in more than they cost. Keep hiring as long as the next worker brings in at least what they cost.';
+    }
+    if (kind === 'all') {
+      return k
+        ? 'Renting every unit makes the most output, not the most profit. Does the last unit bring in as much as it costs?'
+        : 'Hiring everyone makes the most output, not the most profit. Does the last worker bring in as much as they cost?';
+    }
+    const T = terms(it);
+    return it.form === 'dollars'
+      ? `Compare each ${unitWord(it)}'s P × ${T.MP} with the new ${T.payName}, one at a time.`
+      : `Compare each ${unitWord(it)}'s ${T.MP} with the new ${T.realName}, one at a time.`;
+  }
 
-function linspace(min, max, n){
-  const out = [];
-  const step = (max - min) / (n - 1);
-  for (let i=0;i<n;i++) out.push(min + i*step);
-  return out;
-}
+  // Classify a wrong number on a count question.
+  function countKind(it, v, qi) {
+    const n = howMany(qi === 0 ? it : q2Item(it)), last = it.mp.length;
+    if (qi === 1 && v === howMany(it)) return 'old';
+    if (v === n - 1) return 'before';
+    if (qi === 0 && v === 1) return 'first';
+    if (v === last) return 'all';
+    return 'other';
+  }
 
-// --- UI ---
-const els = {
-  A_r: document.getElementById("A_r"),
-  A_n: document.getElementById("A_n"),
-  P_r: document.getElementById("P_r"),
-  P_n: document.getElementById("P_n"),
-  W_r: document.getElementById("W_r"),
-  W_n: document.getElementById("W_n"),
-  R_r: document.getElementById("R_r"),
-  R_n: document.getElementById("R_n"),
+  // ── Questions ──────────────────────────────────────────────────────
+  // question(it, qi) → { heading, choices: [{ key, html }], answer }
+  function question(it, qi) {
+    const T = terms(it), k = isK(it);
+    if (it.kind === 'step') {
+      if (qi === 0) {
+        return {
+          heading: k
+            ? 'Should the firm rent one more unit of capital, rent one fewer, or keep the same amount?'
+            : 'Should the firm hire one more worker, hire one fewer, or keep the same number?',
+          choices: ['more', 'fewer', 'keep'].map(key => ({ key, html: T[key] })),
+          answer: answer(it, 0)
+        };
+      }
+      const toGoods = it.form === 'dollars';
+      const [l, r] = toGoods ? [T.MP, T.real] : [`P × ${T.MP}`, T.pay];
+      return {
+        heading: toGoods ? 'Now say it in goods. Which is true?'
+          : `Now say it in dollars. Output sells for ${money(it.P)} each. Which is true?`,
+        choices: [['more', '>'], ['fewer', '<'], ['keep', '=']]
+          .map(([key, op]) => ({ key, html: `${l} ${op} ${r}` })),
+        answer: answer(it, 1)
+      };
+    }
 
-  m_wp: document.getElementById("m_wp"),
-  m_rp: document.getElementById("m_rp"),
-  m_L:  document.getElementById("m_L"),
-  m_K:  document.getElementById("m_K"),
+    const nums = vals => vals.slice().sort((a, b) => a - b);
+    if (qi === 0) {
+      const heading = it.kind === 'table'
+        ? 'How many workers does the firm hire?'
+        : k ? 'Read the graph. How many units of capital does the firm rent?'
+          : 'Read the graph. How many workers does the firm hire?';
+      return {
+        heading,
+        choices: countChoices(it).map(v => ({ key: String(v), html: String(v) })),
+        answer: answer(it, 0)
+      };
+    }
+    if (it.kind === 'table') {
+      const heading = it.W2 != null
+        ? `The wage changes to ${money(it.W2)}. How many workers now?`
+        : `The real wage changes to W/P = ${num(it.w2)}. How many workers now?`;
+      return {
+        heading,
+        choices: nums(it.q2Choices).map(v => ({ key: String(v), html: String(v) })),
+        answer: answer(it, 1)
+      };
+    }
+    const fmt = it.q2.type === 'profit' ? money : String;
+    return {
+      heading: it.q2.prompt,
+      choices: nums(it.q2.choices.map(c => c.value))
+        .map(v => ({ key: String(v), html: fmt(v) })),
+      answer: answer(it, 1)
+    };
+  }
 
-  chartLabor: document.getElementById("chartLabor"),
-  chartCapital: document.getElementById("chartCapital"),
-  noteLabor: document.getElementById("noteLabor"),
-  noteCapital: document.getElementById("noteCapital"),
-
-  newQBtn: document.getElementById("newQBtn"),
-  resetBtn: document.getElementById("resetBtn"),
-  status: document.getElementById("status"),
-
-  qText: document.getElementById("qText"),
-  choices: document.getElementById("choices"),
-  submitBtn: document.getElementById("submitBtn"),
-  feedback: document.getElementById("feedback"),
-};
-
-function getState(){
-  return {
-    A: Number(els.A_n.value),
-    P: Number(els.P_n.value),
-    W: Number(els.W_n.value),
-    R: Number(els.R_n.value),
-  };
-}
-function setState(s){
-  els.A_r.value = els.A_n.value = s.A;
-  els.P_r.value = els.P_n.value = s.P;
-  els.W_r.value = els.W_n.value = s.W;
-  els.R_r.value = els.R_n.value = s.R;
-  update();
-}
-
-// --- Charts ---
-let chLabor = null;
-let chCapital = null;
-
-function makeMarketChart(canvas, xLabel, yLabel){
-  return new Chart(canvas, {
-    type: "line",
-    data: {
-      datasets: [
-        { data: [], borderWidth: 2, pointRadius: 0, borderDash: [6,6], borderColor: COL_GREY }, // baseline MP
-        { data: [], borderWidth: 3, pointRadius: 0, borderColor: COL_BLUE },                     // current MP
-
-        // 2 baseline real price (grey dashed)
-        { data: [], borderWidth: 1, pointRadius: 0, borderDash: [6,6], borderColor: COL_GREY },
-
-        // 3 current real price (blue SOLID + thicker for visibility)
-        { data: [], borderWidth: 2, pointRadius: 0, borderDash: [], borderColor: COL_ORANGE },
-
-        { data: [], showLine: false, pointRadius: 5, borderColor: COL_GREY, backgroundColor: COL_GREY }, // baseline point
-        { data: [], showLine: false, pointRadius: 5, borderColor: COL_BLUE, backgroundColor: COL_BLUE }, // current point
-
-        { data: [], borderWidth: 2, pointRadius: 0, borderDash: [4,4], borderColor: COL_GREY },  // baseline drop
-        { data: [], borderWidth: 2, pointRadius: 0, borderDash: [4,4], borderColor: COL_BLUE },  // current drop
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      parsing: false,
-      plugins: { legend: { display: false } },
-      scales: {
-        x: {
-          type: "linear",
-          min: 0,
-          max: XMAX,
-          grid: { display: false },
-          title: { display: true, text: xLabel }
-        },
-        y: {
-          min: 0,
-          max: 20, // FIXED per your request
-          grid: { display: true },
-          title: { display: true, text: yLabel }
+  // Feedback for tapping `key` on question `qi` → { correct, html }
+  function feedback(it, qi, key) {
+    const correct = key === answer(it, qi);
+    let html;
+    if (it.kind === 'step') {
+      if (qi === 0) {
+        html = correct ? `${stepIntro(it)} ${stepEnding(it, key)}` : stepWrong1(it, key);
+      } else {
+        const T = terms(it);
+        if (it.form === 'dollars') {
+          html = correct
+            ? `${T.real} = ${money(nominalPay(it))} ÷ ${money(it.P)} ${eqs(realPay(it))} ${it.good}, and ${T.MP} = ${num(it.mp)} ${it.good}. Comparing in goods gives the same answer as comparing in dollars.`
+            : `First find the ${T.realName}, ${T.real} = ${money(nominalPay(it))} ÷ ${money(it.P)}. Then compare it with ${T.MP} = ${num(it.mp)}.`;
+        } else {
+          const nom = k => (k ? `The nominal rental rate is R = P × (R/P)` : `The nominal wage is W = P × (W/P)`);
+          html = correct
+            ? `P × ${T.MP} = ${money(it.P)} × ${num(it.mp)} = ${money(it.P * it.mp)}, and ${T.pay} = ${money(it.P)} × ${num(realPay(it))} = ${money(nominalPay(it))}. Same comparison, in dollars.`
+            : `${nom(isK(it))} = ${money(it.P)} × ${num(realPay(it))}. Compare it with P × ${T.MP}.`;
         }
       }
+    } else if (qi === 0) {
+      html = correct ? countRight(it) : countWrong(it, countKind(it, Number(key), 0), false);
+    } else if (it.kind === 'table') {
+      const it2 = q2Item(it);
+      html = correct ? countRight(it2) : countWrong(it2, countKind(it, Number(key), 1), true);
+    } else {
+      const c = it.q2.choices.find(x => String(x.value) === key);
+      html = correct ? it.q2.right
+        : (c && c.fb) || countWrong(q2Item(it), countKind(it, Number(key), 1), true);
     }
+    return { correct, html };
+  }
+
+  root.HM_MODEL = {
+    LAB_LABEL, TOL, cmp, num, money, ord, nominalPay, realPay, q2Item,
+    stepAnswer, howMany, profitOf, answer, countChoices, question, feedback
+  };
+
+  if (typeof document === 'undefined') return;   // model-only (Node checks)
+
+  // ════════════════════════════════════════════════════════════════════
+  //  APP
+  // ════════════════════════════════════════════════════════════════════
+  const $ = id => document.getElementById(id);
+  const els = {
+    newBtn: $('newBtn'), whyBtn: $('whyBtn'), whyBox: $('whyBox'),
+    itemCard: $('itemCard'), itemDesc: $('itemDesc'), tableBox: $('tableBox'),
+    graphBlock: $('graphBlock'), graphTitle: $('graphTitle'),
+    graphWrap: $('graphWrap'), graphCanvas: $('graphCanvas'), graphDesc: $('graphDesc'),
+    qHeading: $('qHeading'), qNum: $('qNum'), qText: $('qText'),
+    choices: $('choices'), feedback: $('feedback'),
+    results: $('results'), takeaway: $('takeaway'),
+    nextBtn: $('nextBtn'), status: $('status')
+  };
+
+  const DATA = root.HM_DATA;
+  if (!DATA || !Array.isArray(DATA.items) || !DATA.items.length) {
+    els.itemDesc.textContent = 'ERROR: data.js did not load.';
+    return;
+  }
+  const ALL = DATA.items;
+
+  // ── State ──────────────────────────────────────────────────────────
+  let current = null;   // item
+  let qi = 0;           // current question index (0–1)
+  let answered = false; // current question answered correctly
+  let solved = [false, false]; // which questions are answered (for the graph)
+
+  const setStatus = msg => { els.status.textContent = msg; };
+
+  // ── Why? box ───────────────────────────────────────────────────────
+  els.whyBtn.addEventListener('click', () => {
+    const open = els.whyBox.classList.contains('hidden');
+    els.whyBox.classList.toggle('hidden', !open);
+    els.whyBtn.setAttribute('aria-expanded', String(open));
   });
-}
 
-function buildMPLCurve(A, Kfix){
-  const xs = linspace(EPS, XMAX, 300);
-  const Kc = Math.max(Kfix, EPS);
-  return xs.map(L => ({ x: L, y: MPL(A, Kc, L) }));
-}
-function buildMPKCurve(A, Lfix){
-  const xs = linspace(EPS, XMAX, 300);
-  const Lc = Math.max(Lfix, EPS);
-  return xs.map(K => ({ x: K, y: MPK(A, K, Lc) }));
-}
-
-function update(){
-  const s = getState();
-  const solCur = solveOptimal(s.A, s.W, s.R, s.P);
-  const solBase = solveOptimal(BASELINE.A, BASELINE.W, BASELINE.R, BASELINE.P);
-
-  // clamp to graph bounds
-  const Lc = clamp(solCur.Lstar, 0, XMAX);
-  const Kc = clamp(solCur.Kstar, 0, XMAX);
-  const Lb = clamp(solBase.Lstar, 0, XMAX);
-  const Kb = clamp(solBase.Kstar, 0, XMAX);
-
-  els.m_wp.textContent = fmt2(solCur.w);
-  els.m_rp.textContent = fmt2(solCur.r);
-  els.m_L.textContent  = fmt2(solCur.Lstar);
-  els.m_K.textContent  = fmt2(solCur.Kstar);
-
-  if (!chLabor){
-    chLabor = makeMarketChart(els.chartLabor, "Labor (L)", "MPL and W/P");
-    chCapital = makeMarketChart(els.chartCapital, "Capital (K)", "MPK and R/P");
+  // ── Items: at random, never the one just shown ─────────────────────
+  function pickItem() {
+    const options = ALL.filter(it => !current || it.id !== current.id);
+    return options[Math.floor(Math.random() * options.length)];
   }
 
-  // Labor market
-  const mplBase = buildMPLCurve(BASELINE.A, solBase.Kstar);
-  const mplCur  = buildMPLCurve(s.A, solCur.Kstar);
-
-  const wBase = solBase.w;
-  const wCur  = solCur.w;
-
-  chLabor.data.datasets[0].data = mplBase;
-  chLabor.data.datasets[1].data = mplCur;
-
-  chLabor.data.datasets[2].data = [{ x: 0, y: wBase }, { x: XMAX, y: wBase }];
-  chLabor.data.datasets[3].data = [{ x: 0, y: wCur  }, { x: XMAX, y: wCur  }];
-
-  chLabor.data.datasets[4].data = [{ x: Lb, y: wBase }];
-  chLabor.data.datasets[5].data = [{ x: Lc, y: wCur  }];
-
-  chLabor.data.datasets[6].data = [{ x: Lb, y: 0 }, { x: Lb, y: wBase }];
-  chLabor.data.datasets[7].data = [{ x: Lc, y: 0 }, { x: Lc, y: wCur  }];
-
-  chLabor.update();
-
-  // Capital market
-  const mpkBase = buildMPKCurve(BASELINE.A, solBase.Lstar);
-  const mpkCur  = buildMPKCurve(s.A, solCur.Lstar);
-
-  const rBase = solBase.r;
-  const rCur  = solCur.r;
-
-  chCapital.data.datasets[0].data = mpkBase;
-  chCapital.data.datasets[1].data = mpkCur;
-
-  chCapital.data.datasets[2].data = [{ x: 0, y: rBase }, { x: XMAX, y: rBase }];
-  chCapital.data.datasets[3].data = [{ x: 0, y: rCur  }, { x: XMAX, y: rCur  }];
-
-  chCapital.data.datasets[4].data = [{ x: Kb, y: rBase }];
-  chCapital.data.datasets[5].data = [{ x: Kc, y: rCur  }];
-
-  chCapital.data.datasets[6].data = [{ x: Kb, y: 0 }, { x: Kb, y: rBase }];
-  chCapital.data.datasets[7].data = [{ x: Kc, y: 0 }, { x: Kc, y: rCur  }];
-
-  chCapital.update();
-
-  els.noteLabor.textContent =
-    `Baseline fixed (A=5, P=5, W=10, R=10): L*=${fmt2(solBase.Lstar)}, W/P=${fmt2(wBase)}. Current: L*=${fmt2(solCur.Lstar)}, W/P=${fmt2(wCur)}.`;
-
-  els.noteCapital.textContent =
-    `Baseline fixed (A=5, P=5, W=10, R=10): K*=${fmt2(solBase.Kstar)}, R/P=${fmt2(rBase)}. Current: K*=${fmt2(solCur.Kstar)}, R/P=${fmt2(rCur)}.`;
-
-  els.status.textContent =
-    currentQ ? `Scenario: ${currentQ.label}. Adjust sliders accordingly, then submit.` :
-    `Grey curves/points are fixed baseline. Blue curves/points update with sliders.`;
-
-  if (window.MathJax && window.MathJax.typesetPromise) {
-    window.MathJax.typesetPromise();
-  }
-}
-
-// ---- MCQ ----
-let currentQ = null;
-let selectedChoice = null;
-
-const SHOCKS = [
-  { var:"P", label:"P increases" },
-  { var:"P", label:"P decreases" },
-  { var:"A", label:"A increases" },
-  { var:"A", label:"A decreases" },
-  { var:"W", label:"W increases" },
-  { var:"W", label:"W decreases" },
-  { var:"R", label:"R increases" },
-  { var:"R", label:"R decreases" },
-];
-
-function signDiff(newVal, oldVal){
-  const eps = 1e-6;
-  if (newVal > oldVal + eps) return "up";
-  if (newVal < oldVal - eps) return "down";
-  return "same";
-}
-
-function makeQuestion(){
-  // Always start from baseline values
-  setState({ ...BASELINE });
-
-  currentQ = SHOCKS[Math.floor(Math.random()*SHOCKS.length)];
-  selectedChoice = null;
-
-  els.qText.innerHTML =
-    `<strong>Scenario:</strong> Starting from baseline, suppose <strong>${currentQ.label}</strong> while other variables stay fixed.
-     After you adjust the slider(s), what happens to <strong>L*</strong> and <strong>K*</strong>?`;
-
-  const choices = [
-    { key:"A", text:"L* increases and K* increases" },
-    { key:"B", text:"L* decreases and K* decreases" },
-    { key:"C", text:"L* increases and K* decreases" },
-    { key:"D", text:"L* decreases and K* increases" },
-    { key:"E", text:"No change (approximately)" }
-  ];
-
-  els.choices.innerHTML = "";
-  for (const c of choices){
-    const div = document.createElement("label");
-    div.className = "choice";
-    div.innerHTML = `<input type="radio" name="mcq" value="${c.key}"><div><strong>${c.key}.</strong> ${c.text}</div>`;
-    div.addEventListener("click", () => { selectedChoice = c.key; });
-    els.choices.appendChild(div);
+  function renderTable(it) {
+    const rows = it.mp.map((m, i) =>
+      `<tr><th scope="row">${ord(i + 1)}</th><td>${num(m)}</td></tr>`).join('');
+    return `<table class="mp-table">
+      <caption>What each worker adds: marginal product of labor, in ${it.good}</caption>
+      <thead><tr><th scope="col">Worker</th><th scope="col">MP<sub>L</sub> (${it.good})</th></tr></thead>
+      <tbody>${rows}</tbody></table>`;
   }
 
-  els.feedback.innerHTML =
-    `<strong>Baseline loaded.</strong><br>
-     Now use sliders to implement the scenario and submit.`;
+  function newItem(it) {
+    current = it || pickItem();
+    qi = 0;
+    solved = [false, false];
+    els.itemDesc.innerHTML = current.desc;
 
-  update();
-}
-
-function submit(){
-  if (!currentQ){
-    els.feedback.innerHTML = "Click <strong>New Question</strong> first.";
-    return;
+    const isTable = current.kind === 'table', isGraph = current.kind === 'graph';
+    els.tableBox.innerHTML = isTable ? renderTable(current) : '';
+    els.tableBox.classList.toggle('hidden', !isTable);
+    els.graphBlock.classList.toggle('hidden', !isGraph);
+    if (isGraph) els.graphTitle.innerHTML = current.graphTitle;
+    els.results.classList.add('hidden');
+    renderQuestion();
+    redraw();
   }
-  if (!selectedChoice){
-    els.feedback.innerHTML = "Select an answer choice first.";
-    return;
+
+  // Focus goes to the question, but the new firm must be on screen too.
+  function showNewItem() {
+    newItem();
+    els.qHeading.focus({ preventScroll: true });
+    els.itemCard.scrollIntoView({ block: 'start' });
   }
 
-  const now = getState();
-  const opt0 = solveOptimal(BASELINE.A, BASELINE.W, BASELINE.R, BASELINE.P);
-  const opt1 = solveOptimal(now.A, now.W, now.R, now.P);
-
-  const dL = signDiff(opt1.Lstar, opt0.Lstar);
-  const dK = signDiff(opt1.Kstar, opt0.Kstar);
-
-  const correct = (
-    dL==="up" && dK==="up" ? "A" :
-    dL==="down" && dK==="down" ? "B" :
-    dL==="up" && dK==="down" ? "C" :
-    dL==="down" && dK==="up" ? "D" : "E"
-  );
-
-  const ok = (selectedChoice === correct);
-
-  // Build explanation that handles both increases and decreases.
-const isIncrease = currentQ.label.includes("increases");
-
-let expl = "";
-if (currentQ.var === "A") {
-  expl = isIncrease
-    ? "Higher A raises MPL and MPK, so the firm uses more inputs because they are more productive."
-    : "Lower A reduces MPL and MPK, so the firm uses fewer inputs because they are less productive.";
-}
-
-if (currentQ.var === "P") {
-  expl = isIncrease
-    ? "Higher P lowers W/P and R/P (if W and R are fixed), so the firm uses more inputs because they are cheaper in real terms."
-    : "Lower P raises W/P and R/P (if W and R are fixed), so the firm uses fewer inputs because they are more expensive in real terms.";
-}
-
-if (currentQ.var === "W") {
-  expl = isIncrease
-    ? "Higher W raises W/P, making labor more expensive, so L* falls. The falling L* makes capital less productive (MPK falls) because there are fewer workers to use the capital. So firms hire less capital at the same real rental rate."
-    : "Lower W reduces W/P, making labor cheaper, so L* rises. The rising L* makes capital more productive (MPK rises) because there are more workers to use the capital. So firms hire more capital at the same real rental rate.";
-}
-
-if (currentQ.var === "R") {
-  expl = isIncrease
-    ? "Higher R raises R/P, making capital more expensive, so K* falls. The falling K* makes labor less productive (MPL falls) because workers have less capital to use. So firms hire less labor at the same real wage."
-    : "Lower R reduces R/P, making capital cheaper, so K* rises. The rising K* makes labor more productive (MPL rises) because workers have more capital to use. So firms hire more labor at the same real wage.";
-}
-
-  const w0 = BASELINE.W / BASELINE.P, r0 = BASELINE.R / BASELINE.P;
-  const w1 = now.W / now.P, r1 = now.R / now.P;
-
-  els.feedback.innerHTML =
-    (ok ? `<strong>Correct.</strong>` : `<strong>Not quite.</strong> The correct answer is <strong>${correct}</strong>.`) +
-    `<br><br>
-     <strong>Real wage:</strong> ${fmt2(w0)} → ${fmt2(w1)}<br>
-     <strong>Real rental:</strong> ${fmt2(r0)} → ${fmt2(r1)}<br><br>
-     ${expl}<br>
-     <strong>Result:</strong> L* goes <strong>${dL}</strong>, K* goes <strong>${dK}</strong>.`;
-
-  if (window.MathJax && window.MathJax.typesetPromise) {
-    window.MathJax.typesetPromise();
+  // ── Questions ──────────────────────────────────────────────────────
+  function renderQuestion() {
+    const q = question(current, qi);
+    answered = false;
+    els.qNum.textContent = `Question ${qi + 1} of 2`;
+    els.qText.innerHTML = q.heading;
+    els.choices.innerHTML = q.choices.map(c => `
+      <button type="button" class="choice" data-k="${c.key}">
+        <span class="choiceText">${c.html}</span>
+        <span class="choice-indicator" aria-hidden="true"></span>
+        <span class="sr-only choice-sr"></span>
+      </button>`).join('');
+    els.feedback.innerHTML = '';
+    els.nextBtn.classList.add('hidden');
+    setStatus(`Question ${qi + 1} of 2: tap the answer you think is right.`);
   }
-}
 
-function resetToBaseline(){
-  setState({ ...BASELINE });
-  currentQ = null;
-  selectedChoice = null;
+  function choiceBtn(k) { return els.choices.querySelector(`.choice[data-k="${k}"]`); }
 
-  els.qText.textContent = "Click “New Question”.";
-  els.choices.innerHTML = "";
-  els.feedback.innerHTML =
-    `<strong>How to use this:</strong><br>
-     1) Click <strong>New Question</strong> (baseline is loaded).<br>
-     2) Use sliders to implement the scenario.<br>
-     3) Use graphs/metrics, then submit.`;
+  // ✓/✗ symbol + screen-reader text: never color alone.
+  function markChoice(k, kind) {
+    const b = choiceBtn(k);
+    b.classList.add(kind);
+    const ind = b.querySelector('.choice-indicator');
+    ind.textContent = kind === 'correct' ? '✓' : '✗';
+    ind.classList.add(kind);
+    b.querySelector('.choice-sr').textContent =
+      kind === 'correct' ? ' (correct answer)' : ' (your answer, not correct)';
+    b.setAttribute('aria-disabled', 'true');
+  }
 
-  update();
-}
+  function handleChoice(k) {
+    if (!current || answered) return;
+    const b = choiceBtn(k);
+    if (!b || b.getAttribute('aria-disabled') === 'true') return;
+    const fb = feedback(current, qi, k);
 
-// Bind sliders
-bindPair(els.A_r, els.A_n, update);
-bindPair(els.P_r, els.P_n, update);
-bindPair(els.W_r, els.W_n, update);
-bindPair(els.R_r, els.R_n, update);
+    if (!fb.correct) {
+      markChoice(k, 'incorrect');
+      els.feedback.innerHTML = `<span class="tagBad">Not quite ✗</span> ${fb.html}`;
+      setStatus('Not quite. Read the hint, then tap another answer.');
+      return;
+    }
 
-// Buttons
-els.newQBtn.addEventListener("click", makeQuestion);
-els.submitBtn.addEventListener("click", submit);
-els.resetBtn.addEventListener("click", resetToBaseline);
+    answered = true;
+    solved[qi] = true;
+    markChoice(k, 'correct');
+    els.choices.querySelectorAll('.choice').forEach(x => x.setAttribute('aria-disabled', 'true'));
+    els.feedback.innerHTML = `<span class="tagOK">Correct ✓</span> ${fb.html}` +
+      (qi === 1 ? '<span class="sr-only"> The takeaway is below.</span>' : '');
+    if (qi === 1) {
+      els.takeaway.innerHTML = current.takeaway;
+      els.results.classList.remove('hidden');
+    }
+    redraw();
 
-// init
-resetToBaseline();
+    els.nextBtn.textContent = qi === 0 ? 'Next question' : 'New firm';
+    els.nextBtn.classList.remove('hidden');
+    setStatus(qi === 0 ? 'Correct. Tap Next question.' : 'Correct. Read the takeaway, then tap New firm.');
+    els.nextBtn.focus();
+  }
+
+  els.choices.addEventListener('click', e => {
+    const b = e.target.closest('.choice');
+    if (b) handleChoice(b.dataset.k);
+  });
+  els.nextBtn.addEventListener('click', () => {
+    if (qi === 0) { qi = 1; renderQuestion(); els.qHeading.focus(); }
+    else showNewItem();
+  });
+  els.newBtn.addEventListener('click', showNewItem);
+
+  // ════════════════════════════════════════════════════════════════════
+  //  GRAPH (graph items only)
+  // ════════════════════════════════════════════════════════════════════
+  const COL = {
+    ink: '#1f2937', muted: '#596878', grid: 'rgba(31,41,55,0.08)',
+    axis: '#374151', dot: '#2f5d7c', line: '#b42318', line2: '#8c4800',
+    guide: 'rgba(55,65,81,0.6)'
+  };
+  const PAD = { l: 52, r: 16, t: 16, b: 48 }; // CSS px
+  let _fs = 1;
+
+  function setupCanvas(canvas, wrap) {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = wrap.getBoundingClientRect();
+    const W = Math.round(rect.width * dpr);
+    const H = Math.round(rect.height * dpr);
+    if (!W || !H) return null;
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W; canvas.height = H;
+    }
+    return { ctx: canvas.getContext('2d'), dpr, W, H };
+  }
+
+  function makeCoords(W, H, dpr, xMax, yMax) {
+    // Left and bottom padding grow with the font scale so axis text never collides.
+    const g = Math.max(1, _fs);
+    const p = { l: PAD.l * dpr * g, r: PAD.r * dpr, t: PAD.t * dpr, b: PAD.b * dpr * g };
+    const PW = W - p.l - p.r, PH = H - p.t - p.b;
+    return {
+      xC: x => p.l + (x / xMax) * PW,
+      yC: y => H - p.b - (y / yMax) * PH,
+      p, PW, PH
+    };
+  }
+
+  function snapUp(raw) {
+    const s = [5, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120,
+      150, 200, 250, 300, 400, 500, 600, 800, 1000];
+    return s.find(v => v >= raw) || Math.ceil(raw / 100) * 100;
+  }
+  const font = (n, dpr, w) => `${w || 600} ${Math.round(n * dpr * _fs)}px "Inter",sans-serif`;
+
+  // Text with subscripts: "P × MP_L" draws the L as a subscript.
+  function subParts(s) {
+    const out = [];
+    s.split(/_(\w)/).forEach((t, i) => { if (t) out.push({ t, sub: i % 2 === 1 }); });
+    return out;
+  }
+  function subTextWidth(ctx, parts, n, dpr, w) {
+    return parts.reduce((sum, pt) => {
+      ctx.font = font(pt.sub ? n * 0.75 : n, dpr, w);
+      return sum + ctx.measureText(pt.t).width;
+    }, 0);
+  }
+  function drawSubText(ctx, s, x, y, n, dpr, w, color, align) {
+    const parts = subParts(s);
+    const tw = subTextWidth(ctx, parts, n, dpr, w);
+    let cx = align === 'right' ? x - tw : align === 'center' ? x - tw / 2 : x;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    parts.forEach(pt => {
+      ctx.font = font(pt.sub ? n * 0.75 : n, dpr, w);
+      const yy = pt.sub ? y + n * 0.3 * dpr * _fs : y;
+      ctx.lineWidth = 4 * dpr; ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.strokeText(pt.t, cx, yy);
+      ctx.fillStyle = color; ctx.fillText(pt.t, cx, yy);
+      cx += ctx.measureText(pt.t).width;
+    });
+    return tw;
+  }
+
+  const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+  // What the graph shows, given which questions are answered.
+  function graphModel(it) {
+    const dollars = it.form === 'dollars';
+    const yOf = m => (dollars ? it.P * m : m);
+    const fmt = v => (dollars ? money(v) : num(v));
+    const lines = [{ y: dollars ? nominalPay(it) : realPay(it), label: it.lineLabel, color: COL.line, dash: [8, 6] }];
+    const rings = [];
+    let guide = null;
+    if (solved[0]) {
+      const n = howMany(it);
+      rings.push(n);
+      guide = n;
+    }
+    if (solved[1] && it.q2.type === 'count') {
+      const it2 = q2Item(it);
+      lines.push({ y: dollars ? nominalPay(it2) : realPay(it2), label: it.q2.lineLabel, color: COL.line2, dash: [3, 4] });
+      rings.push(howMany(it2));
+    }
+    const pts = it.mp.map((m, i) => ({ x: i + 1, y: yOf(m), text: fmt(yOf(m)) }));
+    const series = dollars ? `P × MP_${it.factor}` : `MP_${it.factor}`;
+    return { dollars, pts, lines, rings, guide, series, fmt };
+  }
+
+  function drawGraph() {
+    const it = current;
+    const S = setupCanvas(els.graphCanvas, els.graphWrap);
+    if (!S) return;
+    const { ctx, dpr, W, H } = S;
+    const G = graphModel(it);
+    const xMax = it.mp.length + 1;
+    const yMax = snapUp(Math.max(...G.pts.map(pt => pt.y), ...G.lines.map(l => l.y)) * 1.08);
+    const { xC, yC, p } = makeCoords(W, H, dpr, xMax, yMax);
+    ctx.clearRect(0, 0, W, H);
+
+    // grid + y ticks (about 4–6 ticks)
+    const ys = [1, 2, 5, 10, 20, 25, 50, 100, 200].find(v => v >= yMax / 6) || 10;
+    ctx.font = font(11, dpr, 400);
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let v = 0; v <= yMax + 1e-9; v += ys) {
+      const y = yC(v);
+      ctx.strokeStyle = COL.grid; ctx.lineWidth = 1 * dpr;
+      ctx.beginPath(); ctx.moveTo(p.l, y); ctx.lineTo(W - p.r, y); ctx.stroke();
+      ctx.fillStyle = COL.muted;
+      ctx.fillText(G.dollars ? money(v) : String(v), p.l - 8 * dpr, y);
+    }
+    // x ticks every whole number
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let v = 0; v <= xMax; v++) {
+      const x = xC(v);
+      ctx.strokeStyle = COL.axis; ctx.lineWidth = 1 * dpr;
+      ctx.beginPath(); ctx.moveTo(x, H - p.b); ctx.lineTo(x, H - p.b + 4 * dpr); ctx.stroke();
+      ctx.fillStyle = COL.muted; ctx.fillText(String(v), x, H - p.b + 7 * dpr);
+    }
+    // axes
+    ctx.strokeStyle = COL.axis; ctx.lineWidth = 1.5 * dpr;
+    ctx.beginPath(); ctx.moveTo(p.l, p.t); ctx.lineTo(p.l, H - p.b); ctx.lineTo(W - p.r, H - p.b); ctx.stroke();
+    // axis labels
+    ctx.font = font(11, dpr, 600); ctx.fillStyle = COL.ink;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(isK(it) ? 'Units of capital (K)' : 'Workers (L)', p.l + (W - p.l - p.r) / 2, H - 4 * dpr);
+    ctx.save();
+    ctx.translate(4 * dpr, p.t + (H - p.t - p.b) / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textBaseline = 'top';
+    ctx.fillText(it.yLabel, 0, 0);
+    ctx.restore();
+
+    // Clipped drawing: payment lines and the guide.
+    ctx.save();
+    ctx.beginPath(); ctx.rect(p.l, p.t, W - p.l - p.r, H - p.t - p.b); ctx.clip();
+    G.lines.forEach(l => {
+      ctx.strokeStyle = l.color; ctx.lineWidth = 2.5 * dpr;
+      ctx.setLineDash(l.dash.map(d => d * dpr));
+      ctx.beginPath(); ctx.moveTo(p.l, yC(l.y)); ctx.lineTo(W - p.r, yC(l.y)); ctx.stroke();
+    });
+    if (G.guide) {
+      const pt = G.pts[G.guide - 1];
+      ctx.strokeStyle = COL.guide; ctx.lineWidth = 1.5 * dpr;
+      ctx.setLineDash([4 * dpr, 4 * dpr]);
+      ctx.beginPath(); ctx.moveTo(xC(pt.x), yC(pt.y)); ctx.lineTo(xC(pt.x), H - p.b); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Things labels must not cover.
+    const lblN = 11, lblH = 15 * dpr * _fs;
+    const placed = [];       // label boxes
+    const ringed = new Set(G.rings);
+    const dots = G.pts.map(pt => {
+      const r = (ringed.has(pt.x) ? 13 : 7) * dpr;
+      return { x: xC(pt.x) - r, y: yC(pt.y) - r, w: 2 * r, h: 2 * r };
+    });
+    const lineBands = G.lines.map(l => ({ x: p.l, y: yC(l.y) - 2 * dpr, w: W - p.l - p.r, h: 4 * dpr }));
+    // Room for labels: the plot plus the right padding.
+    const room = { x: p.l + 2 * dpr, y: 2 * dpr, w: W - p.l - 4 * dpr, h: H - p.b - 4 * dpr };
+    const area = (a, b) =>
+      Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
+      Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    // The candidate box that covers the least: other labels worst, then dots,
+    // then lines; leaving the plot is worst of all. Ties go to the earlier one.
+    function bestBox(cands, avoidDots) {
+      let best = null, bestS = Infinity;
+      cands.forEach(b => {
+        let sc = (b.w * b.h - area(b, room)) * 50;
+        placed.forEach(o => { sc += area(b, o) * 10; });
+        avoidDots.forEach(o => { sc += area(b, o) * 5; });
+        lineBands.forEach(o => { sc += area(b, o); });
+        if (sc < bestS - 1e-6) { best = b; bestS = sc; }
+      });
+      return best;
+    }
+
+    // Line labels at the right end, just above (or below) their line.
+    ctx.font = font(12, dpr, 700);
+    G.lines.forEach(l => {
+      const tw = ctx.measureText(l.label).width, x = W - p.r - 4 * dpr - tw;
+      const box = bestBox([yC(l.y) - 4 * dpr - lblH, yC(l.y) + 4 * dpr]
+        .map(y => ({ x, y, w: tw, h: lblH })), dots);
+      placed.push(box);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4 * dpr; ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.strokeText(l.label, box.x, box.y + lblH / 2);
+      ctx.fillStyle = l.color; ctx.fillText(l.label, box.x, box.y + lblH / 2);
+    });
+
+    // Series label (the dots), top right.
+    const sw = subTextWidth(ctx, subParts(G.series), 12, dpr, 700) + 14 * dpr;
+    const sBox = { x: W - p.r - 4 * dpr - sw, y: p.t + 2 * dpr, w: sw, h: lblH };
+    if (!placed.some(o => overlaps(sBox, o)) && !dots.some(o => overlaps(sBox, o))) {
+      placed.push(sBox);
+      ctx.fillStyle = COL.dot;
+      ctx.beginPath(); ctx.arc(sBox.x + 4 * dpr, sBox.y + lblH / 2, 4 * dpr, 0, Math.PI * 2); ctx.fill();
+      drawSubText(ctx, G.series, sBox.x + 12 * dpr, sBox.y + lblH / 2, 12, dpr, 700, COL.dot, 'left');
+    }
+
+    // Rings around the hired point(s).
+    G.rings.forEach((n, i) => {
+      const pt = G.pts[n - 1];
+      ctx.strokeStyle = i === 0 ? COL.ink : COL.line2; ctx.lineWidth = 2 * dpr;
+      ctx.setLineDash(i === 0 ? [] : [3 * dpr, 3 * dpr]);
+      ctx.beginPath(); ctx.arc(xC(pt.x), yC(pt.y), 11 * dpr, 0, Math.PI * 2); ctx.stroke();
+    });
+    ctx.setLineDash([]);
+
+    // Dots.
+    G.pts.forEach(pt => {
+      ctx.fillStyle = COL.dot; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * dpr;
+      ctx.beginPath(); ctx.arc(xC(pt.x), yC(pt.y), 5.5 * dpr, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    });
+
+    // Value labels: above the dot if there is room, else the freest spot nearby.
+    ctx.font = font(lblN, dpr, 700);
+    G.pts.forEach((pt, i) => {
+      const X = xC(pt.x), Y = yC(pt.y), tw = ctx.measureText(pt.text).width;
+      const gap = (ringed.has(pt.x) ? 15 : 9) * dpr;
+      const cands = [
+        { x: X - tw / 2, y: Y - gap - lblH },
+        { x: X + gap, y: Y - lblH - 2 * dpr },
+        { x: X + gap, y: Y - lblH / 2 },
+        { x: X - gap - tw, y: Y - lblH / 2 },
+        { x: X - tw / 2, y: Y + gap },
+        { x: X - gap - tw, y: Y - lblH - 2 * dpr },
+        { x: X + gap, y: Y + 2 * dpr },
+        { x: X - tw / 2, y: Y - gap - 2 * lblH }
+      ].map(c => ({ x: c.x, y: c.y, w: tw, h: lblH }));
+      const box = bestBox(cands, dots.filter((_, j) => j !== i));
+      placed.push(box);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4 * dpr; ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.strokeText(pt.text, box.x, box.y + lblH / 2);
+      ctx.fillStyle = COL.ink; ctx.fillText(pt.text, box.x, box.y + lblH / 2);
+    });
+  }
+
+  // ── Screen-reader description ───────────────────────────────────────
+  function updateGraphDesc() {
+    if (!current || current.kind !== 'graph') { els.graphDesc.textContent = ''; return; }
+    const it = current, G = graphModel(it), k = isK(it);
+    const u = k ? 'unit' : 'worker', U = k ? 'Unit' : 'Worker';
+    const mpName = k ? 'MPK, the marginal product of capital' : 'MPL, the marginal product of labor';
+    const series = G.dollars ? `P × ${mpName}` : mpName;
+    const xMax = it.mp.length + 1;
+    let s = `Graph: ${els.graphTitle.textContent}. ` +
+      `Horizontal axis: ${k ? 'units of capital (K)' : 'workers (L)'}, 0 to ${xMax}. ` +
+      `Vertical axis: ${it.yLabel.toLowerCase()}. ` +
+      `One dot per ${u} shows ${series}: ` +
+      G.pts.map(pt => `${u} ${pt.x}, ${pt.text}`).join('; ') + '. ' +
+      `A dashed horizontal line shows ${it.lineLabel}.`;
+    if (solved[0]) {
+      const n = howMany(it);
+      s += ` Answered: the firm stops at ${u} ${n}, ringed, whose point (${G.pts[n - 1].text}) is on the line.`;
+    }
+    if (solved[1] && it.q2.type === 'count') {
+      const n2 = howMany(q2Item(it));
+      s += ` A second dashed line shows ${it.q2.lineLabel}. ${U} ${n2} is ringed: with the new line the firm stops there.`;
+    }
+    els.graphDesc.textContent = s;
+  }
+
+  function redraw() {
+    _fs = Math.max(0.75, Math.min(2.5,
+      parseFloat(getComputedStyle(document.documentElement).fontSize) / 16));
+    if (current && current.kind === 'graph') {
+      // Large text needs a taller plot so labels keep their room.
+      els.graphWrap.style.aspectRatio = _fs > 1.2 ? '0.9 / 1' : '';
+      drawGraph();
+    }
+    updateGraphDesc();
+  }
+
+  let _resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(_resizeTimer);
+    _resizeTimer = setTimeout(redraw, 80);
+  });
+
+  // ── Start: ?item=<id> opens a given item (for instructors) ─────────
+  const want = new URLSearchParams(location.search).get('item');
+  newItem(ALL.find(it => it.id === want));
+})(typeof window !== 'undefined' ? window : globalThis);

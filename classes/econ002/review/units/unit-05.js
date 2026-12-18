@@ -1,10 +1,13 @@
 /* ECON 002 Review — Unit 5: Inflation.
    Format: CLAUDE.md, "ECON 002 Review App". Notation follows the notes:
    π for inflation, i for the nominal and r for the real interest rate,
-   r = i − π, π = %ΔM − %ΔY ("the quantity equation"), and P = M ÷ Y when
-   each dollar is spent once. Problem Set 5 references use the revised
-   44-question problem set (December 2026). Deck question numbers are not
-   cited; the deck is linked by key only.
+   r = i − π. Where inflation comes from in the long run (the quantity
+   equation) was removed from the notes in December 2026, so goals U5-G13
+   and U5-G14 and questions U5-Q031 to U5-Q037 were removed: never reuse
+   those IDs. Sections follow the new numbering (2 Inflation and Interest
+   Rates; 3.1-3.3 the costs). Problem Set 5 references use the revised
+   41-question problem set (December 17, 2026). Deck question numbers are
+   not cited; the deck is linked by key only.
    U5-Q008's CPI axis starts at 80 so that its values (140 to 170) don't
    print on top of each other. */
 REVIEW.registerUnit({
@@ -23,8 +26,6 @@ REVIEW.registerUnit({
     { id: "U5-G10", text: "Relate the PCE deflator (a price level) to the inflation rate, in words." },
     { id: "U5-G11", text: "Explain why the Fed prefers the PCE deflator: it covers only consumer spending, including imports (like the CPI), and its basket changes (like the GDP deflator)." },
     { id: "U5-G12", text: "Explain what core inflation leaves out (food and energy prices) and why economists use it (those prices are volatile and a considerable portion of the basket)." },
-    { id: "U5-G13", text: "Relate the price level, the money supply and output (P = M ÷ Y when each dollar is spent once)." },
-    { id: "U5-G14", text: "Use the quantity equation π = %ΔM − %ΔY: inflation, zero inflation or deflation depending on whether money grows faster than, as fast as, or more slowly than output." },
     { id: "U5-G15", text: "Use r = i − π to find any one of the nominal rate, real rate and inflation from the other two." },
     { id: "U5-G16", text: "Distinguish the nominal interest rate (what the bank pays) from the real interest rate (the increase in purchasing power)." },
     { id: "U5-G17", text: "Explain the costs of expected inflation (shoe-leather, menu and tax costs) and of unexpected inflation (redistribution)." },
@@ -38,11 +39,10 @@ REVIEW.registerUnit({
     { id: "U5-S1.3",   label: "1.3 CPI vs. GDP Deflator" },
     { id: "U5-S1.4",   label: "1.4 Another option: The PCE Deflator" },
     { id: "U5-S1.5",   label: "1.5 Core Inflation" },
-    { id: "U5-S2",     label: "2 Where Does Inflation Come From in the Long-Run?" },
-    { id: "U5-S3",     label: "3 Inflation and Interest Rates" },
-    { id: "U5-S4.1",   label: "4.1 The Costs of Expected Inflation" },
-    { id: "U5-S4.2",   label: "4.2 The Costs of Unexpected Inflation" },
-    { id: "U5-S4.3",   label: "4.3 The Costs of Deflation" }
+    { id: "U5-S2",     label: "2 Inflation and Interest Rates" },
+    { id: "U5-S3.1",   label: "3.1 The Costs of Expected Inflation" },
+    { id: "U5-S3.2",   label: "3.2 The Costs of Unexpected Inflation" },
+    { id: "U5-S3.3",   label: "3.3 The Costs of Deflation" }
   ],
   resources: {
     labs: {
@@ -51,7 +51,6 @@ REVIEW.registerUnit({
       "gdp-deflator": { title: "Same Economy, New Prices", url: "/classes/econ002/inflation/gdp-deflator/" },
       "measures":     { title: "CPI, GDP Deflator or PCE?", url: "/classes/econ002/inflation/cpi-deflator/" },
       "core":         { title: "Why Watch Core Inflation?", url: "/classes/econ002/inflation/cpi-weights-core/" },
-      "money-prices": { title: "Money, Goods, and Prices", url: "/classes/econ002/inflation/quantity-theory-money/" },
       "interest":     { title: "Nominal vs. Real Interest Rates", url: "/classes/econ002/inflation/ex-ante-ex-post/" },
       "costs":        { title: "What Does Inflation Cost?", url: "/classes/econ002/inflation/costs-of-inflation/" }
     },
@@ -121,7 +120,7 @@ REVIEW.registerUnit({
           why: "No overall change in prices means the inflation rate is zero." }
       ],
       explanation: "Inflation and deflation describe the direction of the overall price level. A falling inflation rate is still inflation as long as the rate stays positive.",
-      review: { ps: ["Problem Set 5, Question 1", "Problem Set 5, Question 9"], labs: ["same-cart"], decks: ["disc-infl"] }
+      review: { ps: ["Problem Set 5, Question 1", "Problem Set 5, Question 9", "Problem Set 5, Question 39"], labs: ["same-cart"], decks: ["disc-infl"] }
     },
     {
       id: "U5-Q004",
@@ -666,151 +665,12 @@ REVIEW.registerUnit({
       review: { ps: ["Problem Set 5, Question 27"], labs: ["core"], decks: [] }
     },
 
-    /* ── Section 2: Where Does Inflation Come From in the Long-Run? ─── */
-
-    {
-      id: "U5-Q031",
-      type: "calculation",
-      section: "U5-S2",
-      goals: ["U5-G13"],
-      prompt: "In an economy, each dollar is spent exactly once. It produces 250 goods, and the money supply is $1,500. What is the average price of a good, in dollars?",
-      answer: 6,
-      tolerance: 0,
-      prefix: "$",
-      commonWrong: [
-        { value: 0.17, feedback: "You divided goods by money. The price is dollars per good: money ÷ goods." },
-        { value: 1750, feedback: "Adding money and goods does not give a price. All $1,500 is spent on 250 goods." },
-        { value: 375000, feedback: "Multiplying gives a huge number. The price is dollars per good: divide." }
-      ],
-      solution: [
-        "Each dollar is spent once, so all $1,500 is spent on the 250 goods.",
-        "P = M ÷ Y = $1,500 ÷ 250 = $6."
-      ],
-      explanation: "When each dollar is spent exactly once, the value of everything bought equals the money supply, so the average price is money divided by goods.",
-      review: { ps: ["Problem Set 5, Question 28"], labs: ["money-prices"], decks: ["disc-infl"] }
-    },
-    {
-      id: "U5-Q032",
-      type: "predict_direction",
-      section: "U5-S2",
-      goals: ["U5-G13"],
-      prompt: "Each dollar is spent exactly once. The money supply rises 50%, and the number of goods produced also rises 50%. Mark what happens to each.",
-      rows: [
-        { label: "The average price of a good", answer: "same",
-          why: "P = M ÷ Y, and both rose by the same proportion, so the ratio is unchanged." },
-        { label: "Total dollars spent", answer: "up",
-          why: "Every dollar is spent once, so total spending rises with the money supply." },
-        { label: "Number of goods bought", answer: "up",
-          why: "Output rose 50%, and all of it is bought." }
-      ],
-      explanation: "More money raises prices only if the number of goods does not keep up. When money and goods grow together, the extra dollars have extra goods to buy, and prices stay the same.",
-      review: { ps: ["Problem Set 5, Question 28"], labs: ["money-prices"], decks: ["disc-infl"] }
-    },
-    {
-      id: "U5-Q033",
-      type: "name_type",
-      section: "U5-S2",
-      goals: ["U5-G13"],
-      prompt: "Each dollar is spent exactly once. An economy has $900 of money and produces 300 goods. A drought cuts output to 200 goods, and the money supply does not change. What happens to the average price?",
-      choices: [
-        { text: "It rises from $3 to $4.50", correct: true,
-          feedback: "Right. The same $900 is now spent on fewer goods: $900 ÷ 200 = $4.50." },
-        { text: "It stays at $3",
-          feedback: "The money supply is the same, but there are fewer goods to spend it on. What happens to dollars per good?" },
-        { text: "It falls from $3 to $2",
-          feedback: "Fewer goods with the same money means more dollars per good, not fewer." },
-        { text: "It rises from $3 to $6",
-          feedback: "Check the arithmetic: $900 ÷ 200 goods." }
-      ],
-      explanation: "P = M ÷ Y. Prices rise when money grows faster than output, and that includes output falling while money stays the same.",
-      review: { ps: ["Problem Set 5, Question 28"], labs: ["money-prices"], decks: ["disc-infl"] }
-    },
-    {
-      id: "U5-Q034",
-      type: "calculation",
-      section: "U5-S2",
-      goals: ["U5-G14"],
-      prompt: "Over the long run, the money supply grows 4% a year and real output grows 6% a year. What is the inflation rate, in percent? (If it is negative, type a minus sign.)",
-      answer: -2,
-      tolerance: 0,
-      suffix: "%",
-      commonWrong: [
-        { value: 2, feedback: "Check the order: π = %ΔM − %ΔY, money growth minus output growth. Output grows faster here, so the answer is negative." },
-        { value: 10, feedback: "Output growth pulls inflation down. Subtract it; don't add it." },
-        { value: 4, feedback: "That is money growth alone. Output growth matters too." }
-      ],
-      solution: [
-        "π = %ΔM − %ΔY.",
-        "π = 4% − 6% = −2%.",
-        "Output grows faster than money, so the price level falls: deflation."
-      ],
-      explanation: "When goods grow faster than the money spent on them, each dollar buys more, so prices fall.",
-      review: { ps: ["Problem Set 5, Question 29", "Problem Set 5, Question 30"], labs: ["money-prices"], decks: ["disc-infl"] }
-    },
-    {
-      id: "U5-Q035",
-      type: "classify",
-      section: "U5-S2",
-      goals: ["U5-G14"],
-      prompt: "For each long-run growth pair, does the quantity equation predict inflation, stable prices or deflation?",
-      categories: ["Inflation", "Stable prices", "Deflation"],
-      items: [
-        { text: "Money grows 5%; output grows 2%.",
-          answer: "Inflation",
-          why: "π = 5% − 2% = 3%." },
-        { text: "Money grows 3%; output grows 3%.",
-          answer: "Stable prices",
-          why: "π = 3% − 3% = 0." },
-        { text: "Money grows 1%; output grows 4%.",
-          answer: "Deflation",
-          why: "π = 1% − 4% = −3%." },
-        { text: "Money does not grow; output grows 2%.",
-          answer: "Deflation",
-          why: "π = 0% − 2% = −2%: more goods, the same money." },
-        { text: "Money grows 6%; output shrinks 1%.",
-          answer: "Inflation",
-          why: "π = 6% − (−1%) = 7%: more money chasing fewer goods." }
-      ],
-      explanation: "Compare the two growth rates. Money growing faster than output means inflation; equal growth means stable prices; output growing faster means deflation.",
-      review: { ps: ["Problem Set 5, Question 29", "Problem Set 5, Question 30", "Problem Set 5, Question 31"], labs: ["money-prices"], decks: ["disc-infl"] }
-    },
-    {
-      id: "U5-Q036",
-      type: "spot_flaw",
-      section: "U5-S2",
-      goals: ["U5-G14"],
-      prompt: "Two of these statements use the quantity equation correctly. Which one does not?",
-      statements: [
-        { text: "If output grows 3% a year, money growth of 3% a year keeps prices stable on average." },
-        { text: "Money growth causes inflation, so an economy whose money supply grows 5% a year must have 5% inflation.", flawed: true },
-        { text: "Prices can fall even while the money supply grows, if output grows faster." }
-      ],
-      explanation: "Money growth is only half the equation. Inflation is money growth minus output growth, so 5% money growth gives 5% inflation only if output does not grow at all.",
-      review: { ps: ["Problem Set 5, Question 29", "Problem Set 5, Question 31"], labs: ["money-prices"], decks: ["disc-infl"] }
-    },
-    {
-      id: "U5-Q037",
-      type: "commit_compare",
-      section: "U5-S2",
-      goals: ["U5-G13", "U5-G14"],
-      prompt: "A country's money supply grows 10% a year. Explain why its prices do not necessarily rise 10% a year, and under what condition they would.",
-      modelAnswer: "Prices depend on money relative to the goods it is spent on. If output also grows, the extra money has extra goods to buy, so prices rise by less than 10%. In the long run inflation is money growth minus output growth, π = %ΔM − %ΔY. For example, with output growing 3% a year, inflation would be about 7%. Prices would rise 10% a year only if output did not grow at all.",
-      lookFor: [
-        "Says prices depend on money relative to output (goods), not money alone.",
-        "Uses π = %ΔM − %ΔY.",
-        "Gives the condition: inflation equals 10% only if output growth is zero.",
-        "Optional: an example, such as 3% output growth giving 7% inflation."
-      ],
-      explanation: "The quantity equation is about two growth rates. More money raises prices only to the extent that it outpaces the growth of goods.",
-      review: { ps: ["Problem Set 5, Question 28", "Problem Set 5, Question 29", "Problem Set 5, Question 31"], labs: ["money-prices"], decks: ["disc-infl"] }
-    },
-
-    /* ── Section 3: Inflation and Interest Rates ──────────────── */
+    /* ── Section 2: Inflation and Interest Rates ──────────────── */
 
     {
       id: "U5-Q038",
       type: "calculation",
-      section: "U5-S3",
+      section: "U5-S2",
       goals: ["U5-G15"],
       prompt: "A certificate of deposit pays a nominal interest rate of 4.5% a year. Inflation over the year is 3%. What is the real interest rate, in percent?",
       answer: 1.5,
@@ -826,12 +686,12 @@ REVIEW.registerUnit({
         "r = 4.5% − 3% = 1.5%."
       ],
       explanation: "The real interest rate is the increase in purchasing power: the nominal rate minus inflation.",
-      review: { ps: ["Problem Set 5, Question 32", "Problem Set 5, Question 34"], labs: ["interest"], decks: ["disc-infl"] }
+      review: { ps: ["Problem Set 5, Question 28", "Problem Set 5, Question 30"], labs: ["interest"], decks: ["disc-infl"] }
     },
     {
       id: "U5-Q039",
       type: "name_type",
-      section: "U5-S3",
+      section: "U5-S2",
       goals: ["U5-G16"],
       prompt: "Your savings account pays 3% a year. Over the year, prices rise 5%. Your statement shows more dollars than a year ago. Are you better off?",
       choices: [
@@ -845,12 +705,12 @@ REVIEW.registerUnit({
           feedback: "They would cancel only if both were 5%. Here prices rose faster than your balance." }
       ],
       explanation: "The nominal rate counts dollars; the real rate counts purchasing power. When inflation is higher than the nominal rate, the real rate is negative and savers lose purchasing power.",
-      review: { ps: ["Problem Set 5, Question 33", "Problem Set 5, Question 35"], labs: ["interest"], decks: ["disc-infl"] }
+      review: { ps: ["Problem Set 5, Question 29", "Problem Set 5, Question 31"], labs: ["interest"], decks: ["disc-infl"] }
     },
     {
       id: "U5-Q040",
       type: "predict_direction",
-      section: "U5-S3",
+      section: "U5-S2",
       goals: ["U5-G15"],
       prompt: "A savings account's nominal interest rate stays at 6% a year. Inflation rises from 2% to 4%. Mark what happens to each.",
       rows: [
@@ -862,12 +722,12 @@ REVIEW.registerUnit({
           why: "That growth is the real rate, which fell." }
       ],
       explanation: "With the nominal rate fixed, higher inflation takes a bigger bite out of each year's interest, so the real rate falls.",
-      review: { ps: ["Problem Set 5, Question 32", "Problem Set 5, Question 33"], labs: ["interest"], decks: ["disc-infl"] }
+      review: { ps: ["Problem Set 5, Question 28", "Problem Set 5, Question 29"], labs: ["interest"], decks: ["disc-infl"] }
     },
     {
       id: "U5-Q041",
       type: "fill_blank",
-      section: "U5-S3",
+      section: "U5-S2",
       goals: ["U5-G16", "U5-G15"],
       prompt: "The interest rate the bank pays is the {1} interest rate. The increase in your purchasing power is the {2} interest rate. When inflation is higher than the rate the bank pays, the second of these is {3}.",
       blanks: [
@@ -882,12 +742,12 @@ REVIEW.registerUnit({
         "zero": "The real rate is zero only when inflation exactly equals the nominal rate."
       },
       explanation: "r = i − π. The nominal rate counts dollars; the real rate counts what those dollars can buy, and it turns negative when prices rise faster than the nominal rate.",
-      review: { ps: ["Problem Set 5, Question 33", "Problem Set 5, Question 35"], labs: ["interest"], decks: ["disc-infl"] }
+      review: { ps: ["Problem Set 5, Question 29", "Problem Set 5, Question 31"], labs: ["interest"], decks: ["disc-infl"] }
     },
     {
       id: "U5-Q042",
       type: "spot_flaw",
-      section: "U5-S3",
+      section: "U5-S2",
       goals: ["U5-G15", "U5-G16"],
       prompt: "Two of these statements about interest rates reason correctly. Which one does not?",
       statements: [
@@ -896,15 +756,15 @@ REVIEW.registerUnit({
         { text: "A higher nominal interest rate always means savers gain more purchasing power.", flawed: true }
       ],
       explanation: "Purchasing power grows at the real rate, r = i − π, so it depends on inflation too. An account paying 8% when inflation is 9% leaves a saver worse off than one paying 4% when inflation is 1%.",
-      review: { ps: ["Problem Set 5, Question 33", "Problem Set 5, Question 35"], labs: ["interest"], decks: ["disc-infl"] }
+      review: { ps: ["Problem Set 5, Question 29", "Problem Set 5, Question 31"], labs: ["interest"], decks: ["disc-infl"] }
     },
 
-    /* ── Section 4.1: The Costs of Expected Inflation ─────────── */
+    /* ── Section 3.1: The Costs of Expected Inflation ─────────── */
 
     {
       id: "U5-Q043",
       type: "classify",
-      section: "U5-S4.1",
+      section: "U5-S3.1",
       goals: ["U5-G17"],
       prompt: "Each story takes place while inflation is high but fully expected. Which cost of expected inflation does each show?",
       categories: ["Shoe-leather cost", "Menu cost", "Tax cost"],
@@ -923,12 +783,12 @@ REVIEW.registerUnit({
           why: "Updating listed prices is a cost of changing prices." }
       ],
       explanation: "Shoe-leather costs come from holding less money, menu costs from changing prices, and tax costs from tax laws that ignore inflation. None needs anyone to be surprised.",
-      review: { ps: ["Problem Set 5, Question 36", "Problem Set 5, Question 37", "Problem Set 5, Question 38"], labs: ["costs"], decks: [] }
+      review: { ps: ["Problem Set 5, Question 32", "Problem Set 5, Question 33", "Problem Set 5, Question 34"], labs: ["costs"], decks: [] }
     },
     {
       id: "U5-Q044",
       type: "name_type",
-      section: "U5-S4.1",
+      section: "U5-S3.1",
       goals: ["U5-G17"],
       prompt: "Inflation has been a steady 8% a year for a decade, and everyone expects it to continue. Which cost of inflation would this economy still face?",
       choices: [
@@ -942,12 +802,12 @@ REVIEW.registerUnit({
           feedback: "Some costs remain even when everyone sees the inflation coming. Think about what firms must keep doing as prices rise." }
       ],
       explanation: "The notes split the costs of inflation in two. Expected inflation still brings shoe-leather, menu and tax costs; the redistribution between borrowers and lenders comes from the unexpected part.",
-      review: { ps: ["Problem Set 5, Question 37", "Problem Set 5, Question 42"], labs: ["costs"], decks: [] }
+      review: { ps: ["Problem Set 5, Question 33", "Problem Set 5, Question 38"], labs: ["costs"], decks: [] }
     },
     {
       id: "U5-Q045",
       type: "spot_flaw",
-      section: "U5-S4.1",
+      section: "U5-S3.1",
       goals: ["U5-G17"],
       prompt: "Two of these statements about expected inflation are correct. Which one is not?",
       statements: [
@@ -956,12 +816,12 @@ REVIEW.registerUnit({
         { text: "Tax laws that ignore inflation can tax gains that only keep up with prices." }
       ],
       explanation: "Planning around inflation is itself costly. People hold less cash (shoe-leather costs), firms keep changing prices (menu costs), and tax laws still tax gains that only reflect rising prices.",
-      review: { ps: ["Problem Set 5, Question 36", "Problem Set 5, Question 38"], labs: ["costs"], decks: [] }
+      review: { ps: ["Problem Set 5, Question 32", "Problem Set 5, Question 34"], labs: ["costs"], decks: [] }
     },
     {
       id: "U5-Q046",
       type: "predict_direction",
-      section: "U5-S4.1",
+      section: "U5-S3.1",
       goals: ["U5-G17"],
       prompt: "Inflation rises from 2% to 10% a year, and everyone expects it to stay at 10%. Mark what happens to each.",
       rows: [
@@ -973,15 +833,15 @@ REVIEW.registerUnit({
           why: "Holding less cash means more trips and more time managing money." }
       ],
       explanation: "Even fully expected inflation changes behavior: people economize on money and firms change prices more often, and both cost real time and resources.",
-      review: { ps: ["Problem Set 5, Question 36", "Problem Set 5, Question 37"], labs: ["costs"], decks: [] }
+      review: { ps: ["Problem Set 5, Question 32", "Problem Set 5, Question 33"], labs: ["costs"], decks: [] }
     },
 
-    /* ── Section 4.2: The Costs of Unexpected Inflation ───────── */
+    /* ── Section 3.2: The Costs of Unexpected Inflation ───────── */
 
     {
       id: "U5-Q047",
       type: "classify",
-      section: "U5-S4.2",
+      section: "U5-S3.2",
       goals: ["U5-G18"],
       prompt: "Inflation turns out much higher than everyone expected. Does each one gain or lose?",
       categories: ["Gains", "Loses"],
@@ -1003,12 +863,12 @@ REVIEW.registerUnit({
           why: "A borrower, repaying in dollars worth less than expected." }
       ],
       explanation: "Unexpectedly high inflation helps borrowers and hurts lenders, because loans are repaid in dollars that buy less than either side expected. Anyone with a fixed income, like a pension, loses too.",
-      review: { ps: ["Problem Set 5, Question 39", "Problem Set 5, Question 40"], labs: ["interest", "costs"], decks: ["disc-infl"] }
+      review: { ps: ["Problem Set 5, Question 35", "Problem Set 5, Question 36"], labs: ["interest", "costs"], decks: ["disc-infl"] }
     },
     {
       id: "U5-Q048",
       type: "name_type",
-      section: "U5-S4.2",
+      section: "U5-S3.2",
       goals: ["U5-G18"],
       prompt: "A lender and a borrower agree on a loan at 5%, both expecting 3% inflation. Inflation turns out to be 1%. Who comes out ahead?",
       choices: [
@@ -1022,12 +882,12 @@ REVIEW.registerUnit({
           feedback: "A surprise moves purchasing power from one side to the other. It can't help both." }
       ],
       explanation: "Unexpectedly low inflation is the reverse of unexpectedly high inflation: it helps lenders and hurts borrowers.",
-      review: { ps: ["Problem Set 5, Question 41"], labs: ["interest", "costs"], decks: ["disc-infl"] }
+      review: { ps: ["Problem Set 5, Question 37"], labs: ["interest", "costs"], decks: ["disc-infl"] }
     },
     {
       id: "U5-Q049",
       type: "calculation",
-      section: "U5-S4.2",
+      section: "U5-S3.2",
       goals: ["U5-G15", "U5-G18"],
       prompt: "A loan is made at a nominal interest rate of 7%. Both sides expect 3% inflation. Inflation turns out to be 9%. What real interest rate did the lender actually earn, in percent? (If it is negative, type a minus sign.)",
       answer: -2,
@@ -1044,12 +904,12 @@ REVIEW.registerUnit({
         "The lender expected +4% and got −2%: the surprise moved 6 percentage points of real return to the borrower."
       ],
       explanation: "Unexpectedly high inflation lowers the real rate the lender earns, below what both sides expected, and the borrower gains what the lender loses.",
-      review: { ps: ["Problem Set 5, Question 32", "Problem Set 5, Question 39"], labs: ["interest"], decks: ["disc-infl"] }
+      review: { ps: ["Problem Set 5, Question 28", "Problem Set 5, Question 35"], labs: ["interest"], decks: ["disc-infl"] }
     },
     {
       id: "U5-Q050",
       type: "spot_flaw",
-      section: "U5-S4.2",
+      section: "U5-S3.2",
       goals: ["U5-G18"],
       prompt: "Two of these statements about unexpectedly high inflation are correct. Which one is not?",
       statements: [
@@ -1058,12 +918,12 @@ REVIEW.registerUnit({
         { text: "It harms people on fixed pensions, because their payments buy less." }
       ],
       explanation: "A loan has two sides, and a surprise moves purchasing power from one to the other. The borrower repays dollars that are worth less, which is a gain for the borrower and a loss for the lender.",
-      review: { ps: ["Problem Set 5, Question 39", "Problem Set 5, Question 40"], labs: ["interest", "costs"], decks: ["disc-infl"] }
+      review: { ps: ["Problem Set 5, Question 35", "Problem Set 5, Question 36"], labs: ["interest", "costs"], decks: ["disc-infl"] }
     },
     {
       id: "U5-Q051",
       type: "commit_compare",
-      section: "U5-S4.2",
+      section: "U5-S3.2",
       goals: ["U5-G18", "U5-G15"],
       prompt: "A grandparent lends a grandchild $10,000 at a fixed 4% a year. Then inflation turns out much higher than either of them expected. Explain who comes out ahead, and why.",
       modelAnswer: "The grandchild, the borrower, comes out ahead. The repayment is fixed in dollars, but with inflation higher than expected, those dollars buy less than both of them planned. The real interest rate, r = i − π, ends up lower than they expected, and could even be negative. So the grandparent, the lender, gets back less purchasing power than expected, and the grandchild repays less in real terms.",
@@ -1074,15 +934,15 @@ REVIEW.registerUnit({
         "Says it is the surprise (inflation higher than expected) that shifts purchasing power."
       ],
       explanation: "Unexpectedly high inflation helps borrowers and hurts lenders, because the borrower pays back in less valuable dollars.",
-      review: { ps: ["Problem Set 5, Question 39", "Problem Set 5, Question 42"], labs: ["interest", "costs"], decks: ["disc-infl"] }
+      review: { ps: ["Problem Set 5, Question 35", "Problem Set 5, Question 38"], labs: ["interest", "costs"], decks: ["disc-infl"] }
     },
 
-    /* ── Section 4.3: The Costs of Deflation ──────────────────── */
+    /* ── Section 3.3: The Costs of Deflation ──────────────────── */
 
     {
       id: "U5-Q052",
       type: "predict_direction",
-      section: "U5-S4.3",
+      section: "U5-S3.3",
       goals: ["U5-G19"],
       prompt: "Prices start falling 3% a year, and people expect them to keep falling. Mark what happens to each.",
       rows: [
@@ -1094,12 +954,12 @@ REVIEW.registerUnit({
           why: "It sells for less, but its costs were paid at the old, higher prices." }
       ],
       explanation: "Deflation is not simply good news. It raises the real burden of debts, gives buyers a reason to wait, and squeezes firms whose costs were set before prices fell.",
-      review: { ps: ["Problem Set 5, Question 43", "Problem Set 5, Question 44"], labs: ["costs"], decks: ["disc-infl"] }
+      review: { ps: ["Problem Set 5, Question 40", "Problem Set 5, Question 41"], labs: ["costs"], decks: ["disc-infl"] }
     },
     {
       id: "U5-Q053",
       type: "classify",
-      section: "U5-S4.3",
+      section: "U5-S3.3",
       goals: ["U5-G19"],
       prompt: "Prices are falling. Which cost of deflation does each story show?",
       categories: ["Spending gets postponed", "Debt burden grows", "Wages are hard to cut", "Profits shrink"],
@@ -1118,12 +978,12 @@ REVIEW.registerUnit({
           why: "Pay does not easily follow prices down." }
       ],
       explanation: "The notes list five costs of deflation. Four of them are about plans and contracts written in dollars while each dollar's value is rising; the fifth, that monetary policy becomes less effective, comes later in the course.",
-      review: { ps: ["Problem Set 5, Question 43", "Problem Set 5, Question 44"], labs: ["costs"], decks: [] }
+      review: { ps: ["Problem Set 5, Question 40", "Problem Set 5, Question 41"], labs: ["costs"], decks: [] }
     },
     {
       id: "U5-Q054",
       type: "spot_flaw",
-      section: "U5-S4.3",
+      section: "U5-S3.3",
       goals: ["U5-G19"],
       prompt: "Two of these statements about deflation reason correctly. Which one does not?",
       statements: [
@@ -1132,26 +992,26 @@ REVIEW.registerUnit({
         { text: "When people expect prices to keep falling, they may put off purchases." }
       ],
       explanation: "Lower prices sound good to a buyer, but they also mean heavier real debts, postponed spending, shrinking profits and wages that are hard to cut. Cheaper goods are not the whole story.",
-      review: { ps: ["Problem Set 5, Question 43", "Problem Set 5, Question 44"], labs: ["costs"], decks: ["disc-infl"] }
+      review: { ps: ["Problem Set 5, Question 40", "Problem Set 5, Question 41"], labs: ["costs"], decks: ["disc-infl"] }
     },
     {
       id: "U5-Q055",
       type: "name_type",
-      section: "U5-S4.3",
-      goals: ["U5-G19", "U5-G14"],
-      prompt: "Using the quantity equation, which situation leads to deflation, and what is one cost it brings?",
+      section: "U5-S3.3",
+      goals: ["U5-G19", "U5-G1"],
+      prompt: "Which of these describes deflation, together with one cost it brings?",
       choices: [
-        { text: "Output grows faster than the money supply; the real burden of debts grows", correct: true,
-          feedback: "Right. π = %ΔM − %ΔY is negative, and debts fixed in dollars get heavier in real terms." },
-        { text: "The money supply grows faster than output; spending is postponed",
-          feedback: "Money growing faster than output gives inflation, not deflation." },
-        { text: "Money and output grow at the same rate; profits shrink",
-          feedback: "Equal growth gives stable prices: no deflation." },
-        { text: "Output grows faster than the money supply; debts shrink in real terms",
+        { text: "The overall price level falls; the real burden of debts grows", correct: true,
+          feedback: "Right. Deflation is a fall in the overall price level, and debts fixed in dollars get heavier in real terms." },
+        { text: "Inflation falls from 4% to 1%; spending is postponed",
+          feedback: "Inflation of 1% is still positive: prices are still rising, just more slowly. That is not deflation." },
+        { text: "The price of one good falls; profits shrink",
+          feedback: "One price falling is not deflation. Deflation is a fall in the overall price level." },
+        { text: "The overall price level falls; debts shrink in real terms",
           feedback: "The first half is right. But when prices fall, each dollar of debt is worth more, so debts get heavier, not lighter." }
       ],
-      explanation: "Deflation happens in the long run when output grows faster than the money supply. Its costs come from dollars gaining value: debts get heavier, buyers wait, and profits get squeezed.",
-      review: { ps: ["Problem Set 5, Question 30", "Problem Set 5, Question 44"], labs: ["money-prices", "costs"], decks: [] }
+      explanation: "Deflation is an overall fall in the price level, not slower inflation and not one cheaper good. Its costs come from dollars gaining value: debts get heavier, buyers wait, and profits get squeezed.",
+      review: { ps: ["Problem Set 5, Question 39", "Problem Set 5, Question 41"], labs: ["costs"], decks: ["disc-infl"] }
     }
   ]
 });
